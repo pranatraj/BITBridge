@@ -1,0 +1,1 @@
+BITBridge is a centralized campus connectivity platform that bridges the information gap between BIT Mesra Lalpur Campus and Main Campus, keeping students updated about events, hackathons, workshops, internships, and placement opportunities.
