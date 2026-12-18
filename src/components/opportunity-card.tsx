@@ -1,118 +1,133 @@
 "use client";
 import {
+  BadgeCheck,
+  Bookmark,
   BriefcaseBusiness,
-  Code2,
-  CalendarDays,
+  Clock3,
+  CodeXml,
   GraduationCap,
   MapPin,
-  Clock3,
-  Bookmark,
+  CalendarDays,
   ArrowUpRight,
-  Globe2,
-  UsersRound,
 } from "lucide-react";
+import { cn } from "@/lib/utils";
 import { Opportunity } from "@/lib/types";
-import { countdown, formatDate, useStore } from "@/lib/store";
-import { Pill, Verification } from "./ui";
-export const categoryIcon = {
-  Placements: BriefcaseBusiness,
-  Internships: GraduationCap,
-  Hackathons: Code2,
-  "Events & Workshops": CalendarDays,
-};
+import { useStore, countdown, formatDate } from "@/lib/store";
+import { Card, Button, IconAction, Pill } from "./ui";
+export function Stamps({ event: e }: { event: Opportunity }) {
+  const { state } = useStore();
+  const verified =
+    !e.unverified &&
+    (e.verified === "TnP" ||
+      state.users.find((u) => u.id === e.authorId)?.clubVerified !== false);
+  return (
+    <div className="flex flex-wrap items-center gap-2.5">
+      {e.status === "pending" ? (
+        <Pill>Pending review</Pill>
+      ) : (
+        verified && (
+          <Pill tone={e.verified === "TnP" ? "red" : "green"}>
+            <BadgeCheck />
+            {e.verified === "TnP" ? "Verified by TnP" : "Verified Club Lead"}
+          </Pill>
+        )
+      )}
+      <Pill tone={e.eligibility === "Mesra Only" ? "blue" : "green"}>
+        {e.eligibility}
+      </Pill>
+    </div>
+  );
+}
 export function OpportunityCard({
-  event,
-  priority = false,
+  event: e,
+  preview = false,
 }: {
   event: Opportunity;
-  priority?: boolean;
+  preview?: boolean;
 }) {
-  const { user, state, now, toggle, openEvent } = useStore();
-  const saved = (state.saved[user.id] || []).includes(event.id);
-  const expired = new Date(event.deadline).getTime() <= now;
-  const urgent = new Date(event.deadline).getTime() - now < 86400000;
-  const Icon = categoryIcon[event.category];
+  const { state, user, now, toggle, openEvent, toast } = useStore();
+  const saved = state.saved[user.id]?.includes(e.id),
+    expired = Date.parse(e.deadline) <= now;
+  const Icon =
+    e.category === "Hackathons"
+      ? CodeXml
+      : e.category === "Events & Workshops"
+        ? CalendarDays
+        : e.category === "Internships"
+          ? GraduationCap
+          : BriefcaseBusiness;
   return (
-    <article
-      className={
-        "opportunity " +
-        (priority ? "priority-card" : "") +
-        (expired ? " expired" : "")
-      }
+    <Card
+      className={cn(
+        "relative",
+        expired
+          ? "opacity-60"
+          : e.pinned && "border-t-[3px] border-t-[#9e1b32]",
+        "[&_[aria-label]]:relative [&_[aria-label]]:z-10",
+      )}
     >
-      <div className="card-top">
-        <div
-          className={
-            "category-icon " +
-            (event.category === "Hackathons"
-              ? "purple"
-              : event.category === "Events & Workshops"
-                ? "blue"
-                : "")
-          }
-        >
-          <Icon size={21} />
-        </div>
-        <div className="card-top-right">
-          {priority && (
-            <Pill tone={urgent ? "red" : "amber"}>
-              <Clock3 size={13} /> Closes in {countdown(event.deadline, now)}
-            </Pill>
+      <div className="flex flex-wrap items-center gap-2.5">
+        <span
+          className={cn(
+            "grid size-10 shrink-0 place-items-center rounded-lg [&>svg]:size-[21px]",
+            e.pinned
+              ? "border border-red-200 bg-red-50 text-red-800"
+              : "bg-blue-50 text-blue-800",
           )}
-          <button
-            className={"icon-button bookmark " + (saved ? "selected" : "")}
-            title={saved ? "Remove bookmark" : "Save opportunity"}
-            aria-label={saved ? "Remove bookmark" : "Save opportunity"}
-            onClick={() => toggle("saved", event.id)}
+        >
+          <Icon />
+        </span>
+        <div className="flex-1">
+          <strong
+            className={cn(
+              "text-xs",
+              e.pinned ? "text-red-800" : "text-primary",
+            )}
           >
-            <Bookmark size={19} fill={saved ? "currentColor" : "none"} />
-          </button>
+            {e.category}
+          </strong>
+          <small>{e.club}</small>
         </div>
-      </div>
-      <div className="card-category">{event.category}</div>
-      <button className="card-title" onClick={() => openEvent(event.id)}>
-        {event.title}
-        <ArrowUpRight size={17} />
-      </button>
-      <p className="organizer">{event.club}</p>
-      <div className="badge-row">
-        <Pill tone={event.eligibility === "Mesra Only" ? "neutral" : "green"}>
-          {event.eligibility}
-        </Pill>
-        <Verification verified={event.verified} />
-      </div>
-      <div className="card-info">
-        <span>
-          {event.mode.startsWith("Online") ? (
-            <Globe2 size={15} />
-          ) : (
-            <MapPin size={15} />
-          )}{" "}
-          {event.venue}
-        </span>
-        <span>
-          <CalendarDays size={15} /> {formatDate(event.date)}
-        </span>
-        {event.travelers.length > 0 && (
-          <span>
-            <UsersRound size={15} /> {event.travelers.length} traveling from
-            Lalpur
-          </span>
+        {!preview && (
+          <IconAction
+            title={saved ? "Remove bookmark" : "Save opportunity"}
+            onClick={() => {
+              toggle("saved", e.id);
+              toast(saved ? "Bookmark removed" : "Saved to dashboard");
+            }}
+          >
+            <Bookmark className={saved ? "fill-blue-600 text-blue-600" : ""} />
+          </IconAction>
         )}
       </div>
-      <div className="card-bottom">
-        <span className={urgent && !expired ? "urgent-text" : "muted"}>
-          <Clock3 size={14} />{" "}
-          {expired
-            ? "Expired"
-            : priority
-              ? "Deadline " + formatDate(event.deadline)
-              : "Closes in " + countdown(event.deadline, now)}
-        </span>
-        <button className="detail-link" onClick={() => openEvent(event.id)}>
-          View details <ArrowUpRight size={15} />
-        </button>
+      <h3>{e.title || "Untitled notice"}</h3>
+      <Stamps event={e} />
+      <div className="flex flex-wrap items-center gap-2.5 text-xs text-muted-foreground">
+        <CalendarDays size={15} />
+        {formatDate(e.date)}
+        <MapPin size={15} />
+        {e.venue}
       </div>
-    </article>
+      <div className="flex flex-wrap items-center gap-2.5 justify-between mt-auto border-t pt-3 border-border">
+        <span
+          className={
+            "flex flex-wrap items-center gap-2.5 font-semibold text-xs " +
+            (Date.parse(e.deadline) - now < 172800000 ? "text-red-800" : "")
+          }
+        >
+          <Clock3 size={15} />
+          {expired ? "Expired" : countdown(e.deadline, now) + " left"}
+        </span>
+        {!preview && (
+          <Button
+            variant="link"
+            className="h-auto p-0 after:absolute after:inset-0 after:content-['']"
+            onClick={() => openEvent(e.id)}
+          >
+            View details <ArrowUpRight />
+          </Button>
+        )}
+      </div>
+    </Card>
   );
 }

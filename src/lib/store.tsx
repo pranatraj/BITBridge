@@ -10,6 +10,8 @@ import {
 } from "react";
 import { seedData } from "./seed-data";
 import { State, User, Opportunity, Notice } from "./types";
+import { toast as notify } from "sonner";
+import { Skeleton } from "@/components/ui/skeleton";
 const key = "bitbridge-demo-v1";
 type Store = {
   state: State;
@@ -37,6 +39,7 @@ export function matches(user: User, event: Opportunity) {
       event.tags.some((t) => user.interests.includes(t))) &&
     (!user.interests.includes("Open to Lalpur Only") ||
       event.eligibility !== "Mesra Only") &&
+    (user.campus === "BIT Mesra" || event.eligibility !== "Mesra Only") &&
     event.branches.includes(user.branch)
   );
 }
@@ -44,6 +47,7 @@ export function alerts(state: State, user: User, now: number): Notice[] {
   const matching = state.opportunities.filter(
     (e) =>
       e.status === "published" &&
+      !e.archived &&
       new Date(e.deadline).getTime() > now &&
       matches(user, e),
   );
@@ -76,7 +80,7 @@ export function alerts(state: State, user: User, now: number): Notice[] {
               "Daily digest · " +
               matching.length +
               " matching upcoming opportunities",
-            href: "/dashboard",
+            href: "/",
           },
         ]
       : [];
@@ -139,8 +143,9 @@ export function formatDate(date: string) {
 }
 export function Provider({ children }: { children: ReactNode }) {
   const [state, update] = useState<State | null>(null);
-  const [message, setMessage] = useState("");
+
   const [eventId, setEventId] = useState<string | null>(null);
+  const [generation, resetView] = useState(0);
   const [now, setNow] = useState(0);
   useEffect(() => {
     const initialize = setTimeout(() => {
@@ -161,26 +166,24 @@ export function Provider({ children }: { children: ReactNode }) {
     };
   }, []);
   useEffect(() => {
-    if (state) localStorage.setItem(key, JSON.stringify(state));
+    if (!state) return;
+    try {
+      localStorage.setItem(key, JSON.stringify(state));
+    } catch {
+      notify.error(
+        "Browser storage is unavailable. Changes will last until reload.",
+        { id: "storage" },
+      );
+    }
   }, [state]);
-  useEffect(() => {
-    if (!message) return;
-    const timer = setTimeout(() => setMessage(""), 3500);
-    return () => clearTimeout(timer);
-  }, [message]);
-  if (!state)
-    return (
-      <div className="loading">
-        <span className="brand-mark">B</span> Loading BITBridge…
-      </div>
-    );
+  if (!state) return <Skeleton className="m-8 h-48" />;
   const user =
     state.users.find((u) => u.id === state.activeId) || state.users[0];
   const value: Store = {
     state,
     user,
     update: update as Dispatch<SetStateAction<State>>,
-    toast: setMessage,
+    toast: (text) => notify.success(text),
     now,
     eventId,
     openEvent: setEventId,
@@ -190,9 +193,10 @@ export function Provider({ children }: { children: ReactNode }) {
         history.replaceState(null, "", location.pathname);
     },
     reset: () => {
+      resetView((x) => x + 1);
       update(seedData());
       setEventId(null);
-      setMessage("Demo data reset");
+      notify.success("Demo data reset");
     },
     pref: (k, v) =>
       update((s) =>
@@ -214,14 +218,36 @@ export function Provider({ children }: { children: ReactNode }) {
       }),
   };
   return (
-    <Context.Provider value={value}>
+    <Context.Provider key={generation} value={value}>
       {children}
-      {message && (
-        <div className="toast" role="status">
-          {message}
-          <button onClick={() => setMessage("")}>×</button>
-        </div>
-      )}
     </Context.Provider>
   );
+}
+export function active(e: Opportunity, now: number) {
+  return (
+    e.status === "published" && !e.archived && Date.parse(e.deadline) > now
+  );
+}
+export function hybrid(t: import("./types").Team, state: State) {
+  const campuses = t.members.map(
+    (id) => state.users.find((u) => u.id === id)?.campus,
+  );
+  return campuses.includes("BIT Lalpur") && campuses.includes("BIT Mesra");
+}
+export function recruiting(t: import("./types").Team, now: number) {
+  return (
+    !t.closed &&
+    t.members.length < t.size &&
+    (!t.until || Date.parse(t.until) > now)
+  );
+}
+export function publishAlerts(s: State, event: Opportunity) {
+  return s.users
+    .filter((u) => matches(u, event))
+    .map((u) => ({
+      id: uid(),
+      userId: u.id,
+      text: "New verified opportunity · " + event.title,
+      eventId: event.id,
+    }));
 }

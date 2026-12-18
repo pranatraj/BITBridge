@@ -49,7 +49,7 @@ Date: ${day(7)} 09:00 AM
 Deadline: ${day(3)} 11:59 PM
 Venue: CAT Hall, BIT Mesra
 Gate: Main Gate → CAT Hall, shuttle from Lalpur 8 AM
-Lalpur allowed! Open to all BIT branches. CSE, MCA, BCA.
+Lalpur allowed! CSE, MCA, BCA.
 Build with React, AI/ML and UI/UX. Teams of 4. Register ASAP!`
     : `URGENT ⚠️ SUMMER INTERNSHIP — Product Engineering
 Organiser: Training & Placement Cell
@@ -70,12 +70,31 @@ function parseDate(s: string) {
     dateText = y + "-" + m.padStart(2, "0") + "-" + d.padStart(2, "0");
   }
   if (!/\d{4}/.test(dateText)) dateText += " " + new Date().getFullYear();
-  const d = new Date(
-    dateText + " " + (iso[2] || "09:00") + " " + (iso[3] || ""),
+  const d = new Date(/^\d{4}-/.test(dateText) ? dateText + "T00:00" : dateText);
+  const [hours, minutes] = (iso[2] || "09:00").split(":").map(Number);
+  if (minutes > 59 || hours > (iso[3] ? 12 : 23)) return "";
+  d.setHours(
+    iso[3] ? (hours % 12) + (/pm/i.test(iso[3]) ? 12 : 0) : hours,
+    minutes,
   );
   return Number.isNaN(d.getTime()) ? "" : localDate(d);
 }
+export function noticeDates(raw: string) {
+  const event =
+    raw.match(
+      /(?:^|\n)\s*(?:event date|date|when)\s*[:–-]?\s*([^\n]+)/i,
+    )?.[1] || "";
+  const time = raw.match(/(?:^|\n)\s*time\s*[:–-]?\s*([^\n]+)/i)?.[1] || "";
+  const deadline =
+    raw.match(
+      /(?:deadline|last date|register by|apply by)\s*[:–-]?\s*([^\n]+)/i,
+    )?.[1] || "";
+  return { date: parseDate(event + " " + time), deadline: parseDate(deadline) };
+}
 export function parseNotice(text: string): Draft {
+  const raw = text;
+  text = text.replace(/[*~]/g, "");
+  const dates = noticeDates(text);
   const draft = emptyDraft();
   const field = (regex: RegExp) => text.match(regex)?.[1]?.trim() || "";
   const low = text.toLowerCase();
@@ -120,17 +139,13 @@ export function parseNotice(text: string): Draft {
     eligibility,
     mode,
     branches: found.length ? found : draft.branches,
-    date:
-      parseDate(field(/(?:event date|date|when):\s*([^\n]+)/i)) || draft.date,
-    deadline:
-      parseDate(
-        field(/(?:deadline|last date|register by|apply by):\s*([^\n]+)/i),
-      ) || draft.deadline,
+    date: dates.date || draft.date,
+    deadline: dates.deadline || draft.deadline,
     venue:
       field(/(?:venue|location):\s*([^\n]+)/i) ||
       (mode === modes[2] ? "Online" : ""),
-    registration: text.match(/https?:\/\/[^\s]+/)?.[0] || "",
-    description: text,
+    registration: raw.match(/https?:\/\/[^\s]+/)?.[0] || "",
+    description: raw,
     logistics: field(/(?:gate|reporting|commute):\s*([^\n]+)/i),
     tags: [
       "React",

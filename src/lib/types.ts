@@ -52,6 +52,7 @@ export type User = {
   year: number;
   skills: string[];
   role: Role;
+  clubVerified?: boolean;
   interests: string[];
   reminders: string[];
 };
@@ -60,6 +61,7 @@ export type Reply = {
   userId: string;
   text: string;
   official: boolean;
+  votes?: string[];
 };
 export type Question = Reply & { replies: Reply[] };
 export type Opportunity = {
@@ -82,6 +84,9 @@ export type Opportunity = {
   verified: "TnP" | "Club Lead";
   authorId: string;
   travelers: string[];
+  rides?: Record<string, string>;
+  archived?: boolean;
+  unverified?: boolean;
   questions: Question[];
   rejection?: string;
 };
@@ -101,6 +106,9 @@ export type Team = {
   size: number;
   skills: string[];
   mix: string;
+  closed?: boolean;
+  pitch?: string;
+  until?: string;
   requests: JoinRequest[];
 };
 export type Notice = {
@@ -109,6 +117,7 @@ export type Notice = {
   text: string;
   eventId?: string;
   href?: string;
+  teamId?: string;
 };
 export type State = {
   users: User[];

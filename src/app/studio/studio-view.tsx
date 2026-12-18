@@ -1,407 +1,186 @@
 "use client";
-import { useState } from "react";
-import { Sparkles, FileText, Upload, ShieldCheck, PenLine } from "lucide-react";
-import { useStore, uid, matches, useDemoDraft } from "@/lib/store";
-import { Draft, emptyDraft, parseNotice, sampleNotice } from "@/lib/parser";
+import { useEffect, useState } from "react";
+import Image from "next/image";
+import { Sparkles } from "lucide-react";
+import { uid, useStore, useDemoDraft, publishAlerts } from "@/lib/store";
 import {
-  categories,
-  modes,
-  eligibilities,
-  branches,
-  Opportunity,
-} from "@/lib/types";
-import { Pill, Toggle } from "@/components/ui";
+  noticeDates,
+  emptyDraft,
+  sampleNotice,
+  parseNotice,
+  Draft,
+} from "@/lib/parser";
+import { Opportunity } from "@/lib/types";
+import { Button, Card, Input, Textarea, Pill } from "@/components/ui";
+import { Editor } from "@/components/editor";
+import { OpportunityCard } from "@/components/opportunity-card";
 export default function Studio() {
-  const { user, state, update, toast } = useStore();
-  const [raw, setRaw] = useDemoDraft("notice-raw", "");
-  const [fileName, setFileName] = useDemoDraft("notice-file", "");
-  const [draft, setDraft] = useDemoDraft<Draft>("notice-form", emptyDraft());
-  const [extracted, setExtracted] = useDemoDraft("notice-extracted", false);
-  const [error, setError] = useState("");
-  const patch = <K extends keyof Draft>(key: K, value: Draft[K]) =>
-    setDraft((d) => ({ ...d, [key]: value }));
+  const { state, user, update, toast } = useStore();
+  const [raw, set] = useDemoDraft("notice-raw", ""),
+    [draft, edit] = useDemoDraft("notice-form", emptyDraft()),
+    [parsed, flag] = useDemoDraft("notice-extracted", false);
+  const [image, preview] = useState("");
+  useEffect(
+    () => () => {
+      if (image) URL.revokeObjectURL(image);
+    },
+    [image],
+  );
   if (user.role === "Student")
     return (
-      <div className="page">
-        <div className="page-heading">
-          <div>
-            <h1>Publish studio</h1>
-            <p>Turn campus notices into structured opportunities.</p>
-          </div>
-        </div>
-        <div className="access-panel">
-          <div className="category-icon">
-            <ShieldCheck size={28} />
-          </div>
-          <h2>Publishing requires a verified role</h2>
-          <p>
-            Switch to a Club / CR Lead, TnP Moderator or Admin to publish
-            notices.
-          </p>
-          <button
-            className="button primary"
-            onClick={() => update((s) => ({ ...s, activeId: "rohan" }))}
-          >
-            Switch to Club Lead
-          </button>
-        </div>
-      </div>
+      <Card>
+        <h1>Publish Studio</h1>Use a publishing persona to submit notices.
+        <Button
+          onClick={() =>
+            update((s) => ({
+              ...s,
+              activeId:
+                s.users.find((u) => u.role === "Club Lead")?.id ||
+                s.users.find((u) => u.role === "TnP Moderator")?.id ||
+                s.users.find((u) => u.role === "Admin")?.id ||
+                s.activeId,
+            }))
+          }
+        >
+          {state.users.some((u) => u.role === "Club Lead")
+            ? "Switch to Club Lead Demo"
+            : "Switch to TnP Moderator Demo"}
+        </Button>
+      </Card>
     );
-  const canPublish = user.role !== "Club Lead";
+  const pin = user.role !== "Club Lead";
+  function post(d: Draft, id: string): Opportunity {
+    return {
+      ...d,
+      pinned: pin && d.pinned,
+      id,
+      authorId: user.id,
+      verified: pin ? "TnP" : "Club Lead",
+      status: pin ? "published" : "pending",
+      questions: [],
+      travelers: [],
+    };
+  }
   return (
-    <div className="page">
-      <div className="page-heading">
-        <div>
-          <div className="eyebrow">
-            <PenLine size={15} /> Campus publishing
-          </div>
-          <h1>Publish studio</h1>
-          <p>Convert a messy broadcast into a clear, verified campus notice.</p>
-        </div>
-        <Pill tone="indigo">{user.role}</Pill>
-      </div>
-      <section className="parser-panel">
-        <div className="row">
-          <div className="category-icon">
-            <Sparkles size={23} />
-          </div>
-          <div>
-            <h2>WhatsApp / Poster-to-Post</h2>
-            <p className="muted">
-              Extract structured fields from a notice in seconds.
-            </p>
-          </div>
-        </div>
-        <div className="row wrap">
-          <button
-            className="button secondary small"
-            onClick={() => {
-              setRaw(sampleNotice(1));
-              setExtracted(false);
-            }}
-          >
-            <FileText size={16} /> Load sample hackathon notice
-          </button>
-          <button
-            className="button secondary small"
-            onClick={() => {
-              setRaw(sampleNotice(2));
-              setExtracted(false);
-            }}
-          >
-            <FileText size={16} /> Load sample TnP internship
-          </button>
-        </div>
-        <textarea
-          rows={7}
-          value={raw}
-          onChange={(e) => {
-            setRaw(e.target.value);
-            setExtracted(false);
-          }}
-          placeholder="Paste a raw WhatsApp announcement here…"
-        />
-        <div className="row wrap">
-          <label className="button secondary upload">
-            <Upload size={17} />
-            {fileName || "Upload poster / text file"}
-            <input
+    <div className="flex min-w-0 flex-col gap-5 md:gap-6">
+      <h1>Publish Studio</h1>
+      <div className="grid lg:grid-cols-2 gap-5 items-start">
+        <div className="flex min-w-0 flex-col gap-4">
+          <Card className="border-t-[3px] border-t-teal-600">
+            <h2 className="flex flex-wrap items-center gap-2.5">
+              <Sparkles />
+              WhatsApp & poster parser
+            </h2>
+            <div className="flex flex-wrap items-center gap-2.5">
+              {["Mesra hackathon", "TnP internship"].map((title, i) => (
+                <Button
+                  key={title}
+                  variant="outline"
+                  onClick={() => {
+                    set(sampleNotice(i + 1));
+                    flag(false);
+                    preview("");
+                  }}
+                >
+                  Sample {i + 1} · {title}
+                </Button>
+              ))}
+            </div>
+            <Textarea
+              rows={8}
+              placeholder="Paste a WhatsApp notice or poster caption"
+              value={raw}
+              onChange={(e) => {
+                set(e.target.value);
+                flag(false);
+              }}
+            />
+            <Input
               type="file"
-              accept="image/*,.txt,.md,.csv,.pdf"
+              accept="image/*,.txt,.md,.csv"
+              aria-label="Upload poster"
               onChange={async (e) => {
                 const f = e.target.files?.[0];
                 if (!f) return;
-                setFileName(f.name);
-                const text =
-                  /text|csv/.test(f.type) || /\.(txt|md|csv)$/i.test(f.name)
-                    ? await f.text()
-                    : f.name.replace(/\.[^.]+$/, "").replace(/[_-]/g, " ");
-                setRaw((r) => (r ? r + "\n" + text : text));
-                setExtracted(false);
+                const poster = f.type.startsWith("image/");
+                preview(poster ? URL.createObjectURL(f) : "");
+                const text = poster
+                  ? f.name.replace(/\.[^.]+$/, "").replace(/[_-]/g, " ")
+                  : await f.text();
+                set((r) => [r, text].filter(Boolean).join("\n"));
+                flag(false);
+                e.target.value = "";
               }}
             />
-          </label>
-          <button
-            className="button primary"
-            disabled={!raw.trim()}
-            onClick={() => {
-              setDraft(parseNotice(raw));
-              setExtracted(true);
-              toast("Fields extracted. Review before submitting.");
-            }}
-          >
-            <Sparkles size={17} /> Auto-Extract Fields
-          </button>
-          {extracted && <Pill tone="green">Extraction complete</Pill>}
+            {image && (
+              <Image
+                unoptimized
+                src={image}
+                alt="Poster preview"
+                width={160}
+                height={120}
+              />
+            )}
+            <Button
+              className="bg-(image:--emerald) hover:brightness-95"
+              disabled={!raw.trim()}
+              onClick={() => {
+                edit(parseNotice(raw));
+                flag(true);
+                toast("Review extracted fields");
+              }}
+            >
+              Auto-Extract Fields
+            </Button>
+            {parsed && (
+              <div className="flex flex-wrap items-center gap-2.5">
+                <Pill tone="green">
+                  {noticeDates(raw.replace(/[*~]/g, "")).date
+                    ? "Date detected"
+                    : "Review date"}
+                </Pill>
+                <Pill tone="green">Eligibility · {draft.eligibility}</Pill>
+                <Pill>{draft.venue ? "Venue matched" : "Review venue"}</Pill>
+              </div>
+            )}
+          </Card>
+          <h2>Live card preview</h2>
+          <OpportunityCard preview event={post(draft, "preview")} />
+          <h2>My submissions</h2>
+          {state.opportunities
+            .filter((o) => o.authorId === user.id)
+            .map((e) => (
+              <div className="flex flex-wrap items-center gap-2.5" key={e.id}>
+                <Pill>{e.status}</Pill>
+                {e.title} {e.rejection}
+              </div>
+            ))}
         </div>
-      </section>
-      <form
-        className="panel stack"
-        onSubmit={(e) => {
-          e.preventDefault();
-          if (new Date(draft.deadline) >= new Date(draft.date)) {
-            setError("Registration deadline must be before the event date.");
-            return;
-          }
-          if (draft.registration && !/^https?:\/\//i.test(draft.registration)) {
-            setError("Use an HTTP or HTTPS registration link.");
-            return;
-          }
-          if (!draft.branches.length) {
-            setError("Select at least one eligible branch.");
-            return;
-          }
-          const event: Opportunity = {
-            ...draft,
-            id: uid(),
-            date: new Date(draft.date).toISOString(),
-            deadline: new Date(draft.deadline).toISOString(),
-            status: canPublish ? "published" : "pending",
-            verified: canPublish ? "TnP" : "Club Lead",
-            pinned: canPublish && draft.pinned,
-            authorId: user.id,
-            travelers: [],
-            questions: [],
-          };
-          update((s) => ({
-            ...s,
-            opportunities: [event, ...s.opportunities],
-            notices: canPublish
-              ? [
-                  ...s.notices,
-                  ...s.users
-                    .filter((u) => matches(u, event))
-                    .map((u) => ({
-                      id: uid(),
-                      userId: u.id,
-                      text: "New verified opportunity · " + event.title,
-                      eventId: event.id,
-                    })),
-                ]
-              : s.notices,
-          }));
-          setDraft(emptyDraft());
-          setRaw("");
-          setFileName("");
-          setExtracted(false);
-          setError("");
-          toast(
-            canPublish
-              ? "Opportunity published"
-              : "Notice submitted for approval",
-          );
-        }}
-      >
-        <div className="section-heading">
+        <Card>
           <h2>Structured notice</h2>
-          {extracted && <Pill tone="amber">Review extracted fields</Pill>}
-        </div>
-        <div className="form-grid">
-          <label>
-            Title {extracted && <Pill tone="green">Extracted</Pill>}
-            <input
-              required
-              value={draft.title}
-              onChange={(e) => patch("title", e.target.value)}
-            />
-          </label>
-          <label>
-            Organiser{" "}
-            {extracted && (
-              <Pill
-                tone={/organis[ez]er:|club:|by:/i.test(raw) ? "green" : "amber"}
-              >
-                {/organis[ez]er:|club:|by:/i.test(raw)
-                  ? "High confidence"
-                  : "Review"}
-              </Pill>
-            )}
-            <input
-              required
-              value={draft.club}
-              onChange={(e) => patch("club", e.target.value)}
-            />
-          </label>
-          <label>
-            Category {extracted && <Pill tone="indigo">Keyword inference</Pill>}
-            <select
-              value={draft.category}
-              onChange={(e) =>
-                patch("category", e.target.value as Draft["category"])
-              }
-            >
-              {categories.map((c) => (
-                <option key={c}>{c}</option>
-              ))}
-            </select>
-          </label>
-          <label>
-            Campus / mode
-            <select
-              value={draft.mode}
-              onChange={(e) => patch("mode", e.target.value as Draft["mode"])}
-            >
-              {modes.map((m) => (
-                <option key={m}>{m}</option>
-              ))}
-            </select>
-          </label>
-          <label>
-            Eligibility{" "}
-            {extracted && <Pill tone="indigo">Keyword inference</Pill>}
-            <select
-              value={draft.eligibility}
-              onChange={(e) =>
-                patch("eligibility", e.target.value as Draft["eligibility"])
-              }
-            >
-              {eligibilities.map((x) => (
-                <option key={x}>{x}</option>
-              ))}
-            </select>
-          </label>
-          <label>
-            Venue
-            <input
-              required
-              value={draft.venue}
-              onChange={(e) => patch("venue", e.target.value)}
-            />
-          </label>
-          <label>
-            Event date and time{" "}
-            {extracted && (
-              <Pill tone={/date:|when:/i.test(raw) ? "green" : "amber"}>
-                {/date:|when:/i.test(raw) ? "High confidence" : "Review"}
-              </Pill>
-            )}
-            <input
-              required
-              type="datetime-local"
-              value={draft.date}
-              onChange={(e) => patch("date", e.target.value)}
-            />
-          </label>
-          <label>
-            Registration deadline{" "}
-            {extracted && (
-              <Pill
-                tone={
-                  /deadline:|last date:|register by:/i.test(raw)
-                    ? "green"
-                    : "amber"
-                }
-              >
-                {/deadline:|last date:|register by:/i.test(raw)
-                  ? "High confidence"
-                  : "Review"}
-              </Pill>
-            )}
-            <input
-              required
-              type="datetime-local"
-              value={draft.deadline}
-              onChange={(e) => patch("deadline", e.target.value)}
-            />
-          </label>
-          <label>
-            Registration URL
-            <input
-              type="url"
-              value={draft.registration}
-              onChange={(e) => patch("registration", e.target.value)}
-              placeholder="https://…"
-            />
-          </label>
-          <label>
-            Tags (comma separated)
-            <input
-              value={draft.tags.join(",")}
-              onChange={(e) => patch("tags", e.target.value.split(","))}
-            />
-          </label>
-        </div>
-        <label>Eligible branches</label>
-        <div className="badge-row">
-          {branches.map((b) => (
-            <button
-              type="button"
-              key={b}
-              className={
-                "button filter-pill " +
-                (draft.branches.includes(b) ? "chosen" : "")
-              }
-              onClick={() =>
-                patch(
-                  "branches",
-                  draft.branches.includes(b)
-                    ? draft.branches.filter((x) => x !== b)
-                    : [...draft.branches, b],
-                )
-              }
-            >
-              {b}
-            </button>
-          ))}
-        </div>
-        <label>
-          Description
-          <textarea
-            required
-            rows={4}
-            value={draft.description}
-            onChange={(e) => patch("description", e.target.value)}
+          <Editor
+            draft={draft}
+            set={edit}
+            pin={pin}
+            label={pin ? "Publish verified notice" : "Submit for approval"}
+            submit={(d) => {
+              const event = post(d, uid());
+              update((s) => ({
+                ...s,
+                opportunities: [event, ...s.opportunities],
+                notices: pin
+                  ? [...publishAlerts(s, event), ...s.notices]
+                  : s.notices,
+              }));
+              edit(emptyDraft());
+              set("");
+              preview("");
+              flag(false);
+              toast(pin ? "Published" : "Submitted for approval");
+            }}
           />
-        </label>
-        <label>
-          Commute / reporting details
-          <textarea
-            rows={2}
-            value={draft.logistics}
-            onChange={(e) => patch("logistics", e.target.value)}
-          />
-        </label>
-        {canPublish && (
-          <Toggle
-            checked={draft.pinned}
-            label="Priority Pin"
-            onChange={() => patch("pinned", !draft.pinned)}
-          />
-        )}
-        <div className="row between wrap">
-          <Pill tone={canPublish ? "green" : "amber"}>
-            {canPublish
-              ? "Publishes immediately · Verified"
-              : "Pending review by moderation team"}
-          </Pill>
-          <button className="button primary">
-            {canPublish ? "Publish verified notice" : "Submit for approval"}
-          </button>
-        </div>
-        {error && <p className="error">{error}</p>}
-      </form>
-      <section className="panel stack">
-        <h2>My submissions</h2>
-        {state.opportunities
-          .filter((e) => e.authorId === user.id)
-          .map((e) => (
-            <div className="row between" key={e.id}>
-              <strong>{e.title}</strong>
-              <Pill
-                tone={
-                  e.status === "published"
-                    ? "green"
-                    : e.status === "pending"
-                      ? "amber"
-                      : "red"
-                }
-              >
-                {e.status}
-                {e.rejection ? " · " + e.rejection : ""}
-              </Pill>
-            </div>
-          ))}
-      </section>
+        </Card>
+      </div>
     </div>
   );
 }

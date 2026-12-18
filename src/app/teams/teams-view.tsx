@@ -1,260 +1,200 @@
 "use client";
 import { useState } from "react";
-import { Plus, UsersRound } from "lucide-react";
-import { useStore, uid } from "@/lib/store";
-import { mixes, Team } from "@/lib/types";
+import { format } from "date-fns";
+import { toast } from "sonner";
+import { mixes } from "@/lib/types";
+import { active, hybrid, recruiting, useStore, uid } from "@/lib/store";
 import { TeamCard } from "@/components/team-card";
-import { Empty, Modal } from "@/components/ui";
+import {
+  Button,
+  Input,
+  Modal,
+  Pick,
+  Tags,
+  DateField,
+  Textarea,
+  Toggle,
+  Empty,
+  Label,
+} from "@/components/ui";
 export default function Teams() {
-  const { state, user, pref, update, toast } = useStore();
-  const [modal, setModal] = useState<"create" | "join" | null>(null);
-  const [team, setTeam] = useState<Team | null>(null);
-  const [name, setName] = useState("");
-  const [eventId, setEventId] = useState("");
-  const [size, setSize] = useState(4);
-  const [skills, setSkills] = useState("");
-  const [mix, setMix] = useState(mixes[0]);
-  const [role, setRole] = useState("");
-  const [note, setNote] = useState("");
-  const p = state.preferences,
-    eFilter = String(p.teamEvent || "All"),
-    sFilter = String(p.teamSkill || ""),
-    mFilter = String(p.teamMix || "All");
-  const events = state.opportunities.filter((e) => e.status === "published");
-  const teams = state.teams.filter(
-    (t) =>
-      (eFilter === "All" || t.eventId === eFilter) &&
-      (mFilter === "All" || t.mix === mFilter) &&
-      t.skills.join(" ").toLowerCase().includes(sFilter.toLowerCase()),
+  const { state, user, pref, now, update } = useStore(),
+    p = state.preferences;
+  const events = state.opportunities.filter((e) => active(e, now)),
+    focus = p.teamFocus;
+  const [create, set] = useState(false),
+    [id, link] = useState(""),
+    [skills, tags] = useState<string[]>([]),
+    [mix, choose] = useState(mixes[0]),
+    [until, date] = useState("");
+  const options = events.map((e) => e.id),
+    labels = Object.fromEntries(events.map((e) => [e.id, e.title]));
+  function select(id: string) {
+    link(id);
+    date(
+      format(events.find((e) => e.id === id)!.deadline, "yyyy-MM-dd'T'HH:mm"),
+    );
+  }
+  const eventFilter = options.includes(String(p.teamEvent))
+    ? String(p.teamEvent)
+    : "All";
+  const filtered = state.teams.filter((t) =>
+    focus
+      ? focus === "hybrid"
+        ? hybrid(t, state) && options.includes(t.eventId) && recruiting(t, now)
+        : t.id === focus
+      : (eventFilter === "All" || eventFilter === t.eventId) &&
+        (!p.teamMix || p.teamMix === "All" || p.teamMix === t.mix) &&
+        (!p.openOnly || (options.includes(t.eventId) && recruiting(t, now))) &&
+        [t.name, ...t.skills]
+          .join(" ")
+          .toLowerCase()
+          .includes(String(p.teamSkill || "").toLowerCase()),
   );
   return (
-    <div className="page">
-      <div className="page-heading">
-        <div>
-          <div className="eyebrow">
-            <UsersRound size={15} /> Inter-campus collaboration
-          </div>
-          <h1>Team finder</h1>
-          <p>
-            Find teammates across BIT campuses and build something together.
-          </p>
-        </div>
-        <button
-          className="button primary"
+    <div className="flex min-w-0 flex-col gap-5 md:gap-6">
+      <div className="flex flex-wrap items-center gap-2.5 justify-between">
+        <h1>Team Finder</h1>
+        <Button
+          disabled={!events.length}
           onClick={() => {
-            setName("");
-            setSkills("");
-            setEventId(events[0]?.id || "");
-            setSize(4);
-            setMix(mixes[0]);
-            setModal("create");
+            select(events[0].id);
+            tags([]);
+            set(true);
           }}
         >
-          <Plus size={18} /> Create team
-        </button>
+          Create Team
+        </Button>
       </div>
-      <div className="filters filter-section">
-        <label>
-          Event
-          <select
-            value={eFilter}
-            onChange={(e) => pref("teamEvent", e.target.value)}
-          >
-            <option value="All">All events</option>
-            {events.map((e) => (
-              <option key={e.id} value={e.id}>
-                {e.title}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label>
-          Required skill
-          <input
-            value={sFilter}
-            onChange={(e) => pref("teamSkill", e.target.value)}
-            placeholder="Search skills…"
-          />
-        </label>
-        <label>
-          Campus mix
-          <select
-            value={mFilter}
-            onChange={(e) => pref("teamMix", e.target.value)}
-          >
-            {["All", ...mixes].map((m) => (
-              <option key={m}>{m}</option>
-            ))}
-          </select>
-        </label>
-      </div>
-      <div className="section-heading">
-        <h2>
-          Teams <span className="count">{teams.length}</span>
-        </h2>
-      </div>
-      {teams.length ? (
-        <div className="team-grid">
-          {teams.map((t) => (
-            <TeamCard
-              key={t.id}
-              team={t}
-              onJoin={(t) => {
-                setTeam(t);
-                setRole("");
-                setNote("");
-                setModal("join");
-              }}
-            />
-          ))}
-        </div>
+      {focus ? (
+        <Button
+          variant="outline"
+          onClick={() =>
+            update((s) => ({
+              ...s,
+              preferences: {
+                ...s.preferences,
+                teamFocus: "",
+                teamEvent: "All",
+                teamMix: "All",
+                teamSkill: "",
+                openOnly: false,
+              },
+            }))
+          }
+        >
+          Show all teams
+        </Button>
       ) : (
-        <Empty text="No teams match these filters." />
+        <div className="flex flex-wrap items-center gap-2.5 [&_[data-slot=select-trigger]]:min-w-[120px] [&_[data-slot=select-trigger]]:flex-1 md:[&_[data-slot=select-trigger]]:flex-none">
+          <Input
+            className="flex-1 min-w-44"
+            placeholder="Search team or skill"
+            value={String(p.teamSkill || "")}
+            onChange={(e) => pref("teamSkill", e.target.value)}
+          />
+          <Pick
+            label="Event"
+            options={["All", ...options]}
+            labels={{ ...labels, All: "All events" }}
+            value={eventFilter}
+            onChange={(v) => pref("teamEvent", v)}
+          />
+          <Pick
+            label="Campus mix"
+            options={["All", ...mixes]}
+            labels={{ All: "All campuses" }}
+            value={String(p.teamMix || "All")}
+            onChange={(v) => pref("teamMix", v)}
+          />
+          <Toggle
+            label="Open Spots Only"
+            checked={!!p.openOnly}
+            onChange={() => pref("openOnly", !p.openOnly)}
+          />
+        </div>
       )}
-      {modal === "create" && (
-        <Modal title="Create a team" onClose={() => setModal(null)}>
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
+        {filtered.map((t) => (
+          <TeamCard key={t.id} team={t} />
+        ))}
+      </div>
+      {!filtered.length && <Empty text="No teams found" />}
+      {create && (
+        <Modal title="Create Team" onClose={() => set(false)}>
           <form
-            className="modal-body stack"
+            className="flex min-w-0 flex-col gap-4"
             onSubmit={(e) => {
               e.preventDefault();
+              const data = new FormData(e.currentTarget),
+                event = events.find((x) => x.id === id);
+              if (!skills.length)
+                return toast.error("Add a required skill first");
+              if (
+                !event ||
+                Date.parse(until) <= now ||
+                Date.parse(until) > Date.parse(event.deadline)
+              )
+                return toast.error(
+                  "Choose a future recruitment deadline within the registration window",
+                );
+              const team = {
+                id: uid(),
+                name: String(data.get("name")),
+                eventId: id,
+                ownerId: user.id,
+                members: [user.id],
+                size: Number(data.get("size")),
+                pitch: String(data.get("pitch")),
+                skills,
+                mix,
+                until,
+                requests: [],
+              };
               update((s) => ({
                 ...s,
-                teams: [
-                  ...s.teams,
-                  {
-                    id: uid(),
-                    name: name.trim(),
-                    eventId,
-                    ownerId: user.id,
-                    members: [user.id],
-                    size,
-                    skills: skills
-                      .split(",")
-                      .map((x) => x.trim())
-                      .filter(Boolean),
-                    mix,
-                    requests: [],
-                  },
-                ],
+                teams: [team, ...s.teams],
+                preferences: {
+                  ...s.preferences,
+                  teamFocus: team.id,
+                  teamEvent: "All",
+                  teamMix: "All",
+                  teamSkill: "",
+                  openOnly: false,
+                },
               }));
-              setModal(null);
-              toast("Team created");
+              toast.success("Team created");
+              set(false);
             }}
           >
-            <label>
-              Team name
-              <input
+            <Input required name="name" placeholder="Team name" />
+            <Pick
+              label="Event"
+              options={options}
+              labels={labels}
+              value={id}
+              onChange={select}
+            />
+            <Pick label="Mix" options={mixes} value={mix} onChange={choose} />
+            <Label>
+              Maximum size
+              <Input
                 required
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                placeholder="e.g. Bridge Builders"
-              />
-            </label>
-            <label>
-              Linked event
-              <select
-                required
-                value={eventId}
-                onChange={(e) => setEventId(e.target.value)}
-              >
-                {events.map((e) => (
-                  <option key={e.id} value={e.id}>
-                    {e.title}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label>
-              Maximum team size
-              <input
                 type="number"
-                required
                 min={2}
                 max={12}
-                value={size}
-                onChange={(e) => setSize(Number(e.target.value))}
+                name="size"
+                defaultValue={4}
               />
-            </label>
-            <label>
-              Needed skills (comma separated)
-              <input
-                required
-                value={skills}
-                onChange={(e) => setSkills(e.target.value)}
-                placeholder="React, UI/UX, Python"
-              />
-            </label>
-            <label>
-              Preferred campus mix
-              <select value={mix} onChange={(e) => setMix(e.target.value)}>
-                {mixes.map((m) => (
-                  <option key={m}>{m}</option>
-                ))}
-              </select>
-            </label>
-            <button className="button primary">Create team</button>
-          </form>
-        </Modal>
-      )}
-      {modal === "join" && team && (
-        <Modal title={"Join " + team.name} onClose={() => setModal(null)}>
-          <form
-            className="modal-body stack"
-            onSubmit={(e) => {
-              e.preventDefault();
-              update((s) => ({
-                ...s,
-                teams: s.teams.map((t) =>
-                  t.id === team.id
-                    ? {
-                        ...t,
-                        requests: [
-                          ...t.requests,
-                          {
-                            id: uid(),
-                            userId: user.id,
-                            role,
-                            note,
-                            status: "pending",
-                          },
-                        ],
-                      }
-                    : t,
-                ),
-                notices: [
-                  ...s.notices,
-                  {
-                    id: uid(),
-                    userId: team.ownerId,
-                    text: user.name + " requested to join " + team.name,
-                    href: "/dashboard",
-                  },
-                ],
-              }));
-              setModal(null);
-              toast("Join request sent");
-            }}
-          >
-            <label>
-              Role / skill
-              <input
-                required
-                value={role}
-                onChange={(e) => setRole(e.target.value)}
-                placeholder="e.g. Frontend developer"
-              />
-            </label>
-            <label>
-              Short pitch
-              <textarea
-                required
-                rows={4}
-                value={note}
-                onChange={(e) => setNote(e.target.value)}
-                placeholder="What would you bring to the team?"
-              />
-            </label>
-            <button className="button primary">Send request</button>
+            </Label>
+            <Tags values={skills} change={tags} />
+            <Textarea required name="pitch" placeholder="Team pitch" />
+            <DateField
+              label="Recruitment deadline"
+              value={until}
+              change={date}
+            />
+            <Button>Create Team</Button>
           </form>
         </Modal>
       )}

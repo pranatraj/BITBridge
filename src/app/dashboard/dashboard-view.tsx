@@ -1,268 +1,204 @@
 "use client";
+import { useState } from "react";
+import { active, countdown, formatDate, useStore } from "@/lib/store";
+import { branches, Campus, interests, reminders } from "@/lib/types";
+import { downloadCalendar } from "@/lib/ics";
 import {
-  Bookmark,
-  CalendarClock,
-  CheckCircle2,
-  UsersRound,
-  UserRound,
-} from "lucide-react";
-import { useStore, countdown, formatDate } from "@/lib/store";
-import { branches, interests, reminders, Campus } from "@/lib/types";
-import { OpportunityCard } from "@/components/opportunity-card";
+  Button,
+  Card,
+  Sections,
+  Tags,
+  Toggle,
+  Pick,
+  Label,
+  Input,
+  Empty,
+} from "@/components/ui";
 import { TeamCard } from "@/components/team-card";
-import { Avatar, Empty, Pill, Toggle } from "@/components/ui";
-import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { Progress } from "@/components/ui/progress";
+import { Separator } from "@/components/ui/separator";
 const tabs = [
-  "Saved",
-  "Upcoming Deadlines",
-  "My RSVPs",
+  "Overview & Deadlines",
+  "Saved & RSVPs",
   "My Teams & Requests",
-  "Profile & Alert Preferences",
+  "Profile & Smart Alerts",
 ];
+function Profile() {
+  const { user, update, toast } = useStore(),
+    [draft, set] = useState(user);
+  return (
+    <form
+      className="grid md:grid-cols-2 gap-5"
+      onSubmit={(e) => {
+        e.preventDefault();
+        update((s) => ({
+          ...s,
+          users: s.users.map((u) => (u.id === user.id ? draft : u)),
+        }));
+        toast("Profile and smart alerts saved");
+      }}
+    >
+      <Card>
+        <h2>{user.name}</h2>
+        {user.email}
+        <Pick
+          label="Campus"
+          value={draft.campus}
+          options={["BIT Mesra", "BIT Lalpur", "BIT Extension"]}
+          onChange={(campus: Campus) => set({ ...draft, campus })}
+        />
+        <Pick
+          label="Branch"
+          options={branches}
+          value={draft.branch}
+          onChange={(branch) => set({ ...draft, branch })}
+        />
+        <Label>
+          Graduation year
+          <Input
+            required
+            min={2020}
+            max={2050}
+            type="number"
+            value={draft.year || ""}
+            onChange={(e) => set({ ...draft, year: Number(e.target.value) })}
+          />
+        </Label>
+        <strong>Skills</strong>
+        <Tags
+          values={draft.skills}
+          change={(skills) => set({ ...draft, skills })}
+        />
+      </Card>
+      <Card>
+        <h2>Smart alerts</h2>
+        {(
+          [
+            ["interests", interests],
+            ["reminders", reminders],
+          ] as const
+        ).map(([key, items]) => (
+          <div key={key} className="flex min-w-0 flex-col gap-4">
+            <Separator />
+            {items.map((i) => (
+              <Toggle
+                key={i}
+                label={i}
+                checked={draft[key].includes(i)}
+                onChange={() =>
+                  set({
+                    ...draft,
+                    [key]: draft[key].includes(i)
+                      ? draft[key].filter((x) => x !== i)
+                      : [...draft[key], i],
+                  })
+                }
+              />
+            ))}
+          </div>
+        ))}
+        <Button>Save profile & alerts</Button>
+      </Card>
+    </form>
+  );
+}
 export default function Dashboard() {
-  const router = useRouter();
-  const { state, user, pref, update, now, openEvent, toast } = useStore();
-  const tab = String(state.preferences.dashboardTab || tabs[0]);
+  const { state, user, pref, now, toggle, openEvent } = useStore();
+  const index = Math.max(
+    0,
+    tabs.indexOf(String(state.preferences.dashboardTab)),
+  );
   const saved = state.saved[user.id] || [],
-    rsvps = state.rsvps[user.id] || [];
+    registered = state.rsvps[user.id] || [];
+  const events = state.opportunities
+    .filter(
+      (e) =>
+        (saved.includes(e.id) || registered.includes(e.id)) &&
+        (index || active(e, now)),
+    )
+    .sort((a, b) => a.deadline.localeCompare(b.deadline));
   const teams = state.teams.filter(
     (t) =>
       t.members.includes(user.id) ||
       t.requests.some((r) => r.userId === user.id),
   );
-  const events = state.opportunities.filter((e) => e.status === "published");
-  const change = (patch: Partial<typeof user>) =>
-    update((s) => ({
-      ...s,
-      users: s.users.map((u) => (u.id === user.id ? { ...u, ...patch } : u)),
-    }));
-  const flip = (field: "interests" | "reminders", value: string) =>
-    change({
-      [field]: user[field].includes(value)
-        ? user[field].filter((x) => x !== value)
-        : [...user[field], value],
-    });
   return (
-    <div className="page">
-      <div className="page-heading">
-        <div>
-          <div className="eyebrow">
-            <UserRound size={15} /> Personal workspace
-          </div>
-          <h1>My dashboard</h1>
-          <p>
-            Stay on top of applications, teams and the opportunities you care
-            about.
-          </p>
-        </div>
-        <div className="row">
-          <Avatar name={user.name} />
-          <div>
-            <strong>{user.name}</strong>
-            <p className="muted">
-              {user.campus} · {user.branch}
-            </p>
-          </div>
-        </div>
-      </div>
-      <div className="stat-grid">
-        {[
-          { label: "Saved opportunities", value: saved.length, icon: Bookmark },
-          {
-            label: "Upcoming deadlines",
-            value: events.filter((e) => new Date(e.deadline).getTime() > now)
-              .length,
-            icon: CalendarClock,
-          },
-          { label: "My RSVPs", value: rsvps.length, icon: CheckCircle2 },
-          { label: "Teams & requests", value: teams.length, icon: UsersRound },
-        ].map((x) => (
-          <div className="stat" key={x.label}>
-            <x.icon size={20} />
-            <strong>{x.value}</strong>
-            <small>{x.label}</small>
-          </div>
-        ))}
-      </div>
-      <div className="tabs dashboard-tabs">
-        {tabs.map((t) => (
-          <button
-            key={t}
-            className={tab === t ? "active" : ""}
-            onClick={() => pref("dashboardTab", t)}
-          >
-            {t}
-          </button>
-        ))}
-      </div>
-      {(tab === "Saved" || tab === "My RSVPs") &&
-        (() => {
-          const list = events.filter((e) =>
-            (tab === "Saved" ? saved : rsvps).includes(e.id),
-          );
-          return list.length ? (
-            <div className="card-grid">
-              {list.map((e) => (
-                <OpportunityCard key={e.id} event={e} />
-              ))}
-            </div>
-          ) : (
-            <Empty
-              text={
-                tab === "Saved"
-                  ? "Save an opportunity to see it here."
-                  : "Your applications and RSVPs will appear here."
-              }
-            />
-          );
-        })()}
-      {tab === "Upcoming Deadlines" && (
-        <div className="list-panel">
-          {events
-            .filter((e) => new Date(e.deadline).getTime() > now)
-            .sort((a, b) => a.deadline.localeCompare(b.deadline))
-            .map((e) => (
-              <button
-                className="deadline-row"
-                key={e.id}
-                onClick={() => openEvent(e.id)}
-              >
-                <CalendarClock size={21} />
-                <span>
-                  <strong>{e.title}</strong>
-                  <small>
-                    {formatDate(e.deadline)} · {e.club}
-                  </small>
-                </span>
-                <Pill
-                  tone={
-                    new Date(e.deadline).getTime() - now < 86400000
-                      ? "red"
-                      : "amber"
-                  }
-                >
-                  {countdown(e.deadline, now)}
-                </Pill>
-              </button>
-            ))}
-        </div>
-      )}
-      {tab === "My Teams & Requests" &&
-        (teams.length ? (
-          <div className="team-grid">
+    <div className="flex min-w-0 flex-col gap-5 md:gap-6">
+      <h1>My Dashboard</h1>
+      <Sections
+        items={tabs}
+        value={tabs[index]}
+        change={(v) => pref("dashboardTab", v)}
+      />
+      {index === 3 ? (
+        <Profile />
+      ) : index === 2 ? (
+        teams.length ? (
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
             {teams.map((t) => (
-              <TeamCard
-                key={t.id}
-                team={t}
-                onJoin={() => {
-                  router.push("/teams");
-                }}
-              />
+              <TeamCard team={t} key={t.id} />
             ))}
           </div>
         ) : (
-          <div className="stack">
-            <Empty text="You have no teams or requests yet." />
-            <Link href="/teams" className="button primary">
-              Find a team
-            </Link>
-          </div>
-        ))}
-      {tab === "Profile & Alert Preferences" && (
-        <div className="profile-grid">
-          <section className="panel stack">
-            <h2>Utility profile</h2>
-            <div className="row">
-              <Avatar name={user.name} />
-              <div>
-                <strong>{user.name}</strong>
-                <p className="muted">{user.email}</p>
-              </div>
+          <Empty text="No teams or requests yet" />
+        )
+      ) : events.length ? (
+        events.map((e) => (
+          <Card key={e.id}>
+            <div className="flex flex-wrap items-center gap-2.5 justify-between">
+              <Button
+                variant="link"
+                className="h-auto min-w-0 max-w-full whitespace-normal text-left p-0"
+                onClick={() => openEvent(e.id)}
+              >
+                {e.title}
+              </Button>
+              <strong>
+                {e.archived ? "Archived" : countdown(e.deadline, now)} ·{" "}
+                {formatDate(e.deadline)}
+              </strong>
             </div>
-            <label>
-              Campus
-              <select
-                value={user.campus}
-                onChange={(e) => change({ campus: e.target.value as Campus })}
-              >
-                {["BIT Lalpur", "BIT Mesra", "BIT Extension"].map((c) => (
-                  <option key={c}>{c}</option>
-                ))}
-              </select>
-            </label>
-            <label>
-              Branch
-              <select
-                value={user.branch}
-                onChange={(e) => change({ branch: e.target.value })}
-              >
-                {branches.map((b) => (
-                  <option key={b}>{b}</option>
-                ))}
-              </select>
-            </label>
-            <label>
-              Graduation year
-              <input
-                type="number"
-                min={2020}
-                max={2040}
-                value={user.year}
-                onChange={(e) => change({ year: Number(e.target.value) })}
-              />
-            </label>
-            <label>
-              Skills (comma separated)
-              <input
-                value={user.skills.join(",")}
-                onChange={(e) => change({ skills: e.target.value.split(",") })}
-              />
-            </label>
-            <button
-              className="button primary"
-              onClick={() => {
-                change({
-                  skills: user.skills.map((x) => x.trim()).filter(Boolean),
-                });
-                toast("Profile saved");
-              }}
-            >
-              Save profile
-            </button>
-          </section>
-          <section className="panel stack">
-            <h2>Alert preferences</h2>
-            <p className="muted">
-              Choose the opportunities and reminders you want to receive.
-            </p>
-            <h3>Interests</h3>
-            <div className="badge-row">
-              {interests.map((i) => (
-                <button
-                  className={
-                    "button filter-pill " +
-                    (user.interests.includes(i) ? "chosen" : "")
-                  }
-                  key={i}
-                  onClick={() => flip("interests", i)}
-                  aria-pressed={user.interests.includes(i)}
+            {index === 0 ? (
+              <>
+                <Progress
+                  aria-label="Deadline urgency"
+                  value={Math.max(
+                    5,
+                    100 - (Date.parse(e.deadline) - now) / 6048000,
+                  )}
+                />
+                <Button
+                  className="self-start"
+                  variant="outline"
+                  onClick={() => downloadCalendar(e)}
                 >
-                  {i}
-                </button>
-              ))}
-            </div>
-            <h3>Reminder frequency</h3>
-            {reminders.map((r) => (
-              <Toggle
-                key={r}
-                checked={user.reminders.includes(r)}
-                label={r}
-                onChange={() => flip("reminders", r)}
-              />
-            ))}
-          </section>
-        </div>
+                  Export .ics
+                </Button>
+              </>
+            ) : (
+              <div className="flex flex-wrap items-center gap-2.5">
+                {saved.includes(e.id) && (
+                  <Button
+                    variant="outline"
+                    onClick={() => toggle("saved", e.id)}
+                  >
+                    Remove bookmark
+                  </Button>
+                )}
+                {registered.includes(e.id) && (
+                  <Button
+                    variant="outline"
+                    onClick={() => toggle("rsvps", e.id)}
+                  >
+                    Remove RSVP / application
+                  </Button>
+                )}
+              </div>
+            )}
+          </Card>
+        ))
+      ) : (
+        <Empty text="Save or register for opportunities to track them here." />
       )}
     </div>
   );

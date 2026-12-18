@@ -1,14 +1,178 @@
 "use client";
-import { X, CheckCircle2, Inbox } from "lucide-react";
-import { ReactNode, useEffect, useRef } from "react";
+import { ReactNode, useState } from "react";
+import { CalendarDays, Inbox, X } from "lucide-react";
+import { Badge } from "./ui/badge";
+import { Button } from "./ui/button";
+import { Input } from "./ui/input";
+import { Label } from "./ui/label";
+import { Avatar as Root, AvatarFallback } from "./ui/avatar";
+import { Switch } from "./ui/switch";
+import { Tooltip, TooltipContent, TooltipTrigger } from "./ui/tooltip";
+import { Tabs, TabsList, TabsTrigger } from "./ui/tabs";
+import { Calendar } from "./ui/calendar";
+import { Popover, PopoverContent, PopoverTrigger } from "./ui/popover";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "./ui/select";
+import { Dialog, DialogContent, DialogTitle } from "./ui/dialog";
+import { Sheet, SheetContent, SheetTitle } from "./ui/sheet";
+import { ScrollArea } from "./ui/scroll-area";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "./ui/alert-dialog";
+import { cn } from "@/lib/utils";
+import { format } from "date-fns";
+export { Button, Input, Label };
+export { Card } from "./ui/card";
+export { Textarea } from "./ui/textarea";
 export function Pill({
   children,
-  tone = "neutral",
+  tone = "",
 }: {
   children: ReactNode;
   tone?: string;
 }) {
-  return <span className={"pill " + tone}>{children}</span>;
+  return (
+    <Badge
+      variant="outline"
+      className={cn(
+        "rounded-[5px] px-[7px] py-1 text-[10px] font-semibold tracking-wide uppercase whitespace-normal",
+        {
+          green: "border-teal-200 bg-emerald-50 text-teal-700",
+          red: "border-red-200 bg-red-50 text-red-800",
+          blue: "border-blue-200 bg-blue-50 text-blue-800",
+          indigo: "border-blue-200 bg-blue-50 text-blue-800",
+        }[tone] || "bg-(image:--slate) text-white",
+      )}
+    >
+      {children}
+    </Badge>
+  );
+}
+export function Avatar({ name }: { name: string }) {
+  return (
+    <Root>
+      <AvatarFallback className="bg-blue-100 text-blue-900 text-xs font-bold">
+        {name
+          .split(" ")
+          .slice(0, 2)
+          .map((n) => n[0])}
+      </AvatarFallback>
+    </Root>
+  );
+}
+export function Empty({ text }: { text: string }) {
+  return (
+    <div className="grid justify-items-center gap-3 p-9 text-muted-foreground">
+      <Inbox />
+      {text}
+    </div>
+  );
+}
+export function IconAction({
+  title,
+  children,
+  onClick,
+}: {
+  title: string;
+  children: ReactNode;
+  onClick: () => void;
+}) {
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <Button
+          variant="ghost"
+          size="icon"
+          aria-label={title}
+          onClick={onClick}
+        >
+          {children}
+        </Button>
+      </TooltipTrigger>
+      <TooltipContent>{title}</TooltipContent>
+    </Tooltip>
+  );
+}
+export function Toggle({
+  label,
+  checked,
+  onChange,
+}: {
+  label: string;
+  checked: boolean;
+  onChange: () => void;
+}) {
+  return (
+    <Label className="text-xs whitespace-nowrap">
+      <Switch checked={checked} onCheckedChange={onChange} />
+      {label}
+    </Label>
+  );
+}
+export function Pick<T extends string>({
+  label,
+  value,
+  options,
+  onChange,
+  labels,
+}: {
+  label: string;
+  value: T;
+  options: readonly T[];
+  onChange: (v: T) => void;
+  labels?: Record<string, string>;
+}) {
+  return (
+    <Select value={value} onValueChange={(v) => onChange(v as T)}>
+      <SelectTrigger aria-label={label} className="max-w-full min-w-0">
+        <SelectValue placeholder={label} />
+      </SelectTrigger>
+      <SelectContent position="popper" className="max-w-[90vw]">
+        {options.map((o) => (
+          <SelectItem key={o} value={o}>
+            {labels?.[o] || o}
+          </SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
+  );
+}
+export function Sections({
+  items,
+  value,
+  change,
+}: {
+  items: readonly string[];
+  value: string;
+  change: (v: string) => void;
+}) {
+  return (
+    <Tabs value={value} onValueChange={change} className="min-w-0 max-w-full">
+      <TabsList variant="line" className="h-auto! min-w-0 max-w-full flex-wrap justify-start gap-0 rounded-none border-b bg-transparent p-0 border-border">
+        {items.map((i) => (
+          <TabsTrigger
+            key={i}
+            value={i}
+            className="h-11 flex-none rounded-none border-0 border-b-[3px] border-transparent bg-transparent px-2.5 text-[13px] font-semibold text-muted-foreground data-[state=active]:border-b-blue-600 data-[state=active]:bg-transparent data-[state=active]:text-primary data-[state=active]:shadow-none after:hidden md:px-4 md:text-sm"
+          >
+            {i}
+          </TabsTrigger>
+        ))}
+      </TabsList>
+    </Tabs>
+  );
 }
 export function Modal({
   title,
@@ -21,117 +185,159 @@ export function Modal({
   onClose: () => void;
   drawer?: boolean;
 }) {
-  const dialog = useRef<HTMLElement>(null);
-  useEffect(() => {
-    const before = document.activeElement as HTMLElement | null;
-    const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    dialog.current?.querySelector<HTMLElement>("button")?.focus();
-    const trap = (event: KeyboardEvent) => {
-      if (event.key !== "Tab") return;
-      const elements = Array.from(
-        dialog.current?.querySelectorAll<HTMLElement>(
-          "button:not(:disabled), a[href], input:not(:disabled), textarea:not(:disabled), select:not(:disabled)",
-        ) || [],
-      );
-      const first = elements[0],
-        last = elements[elements.length - 1];
-      if (event.shiftKey && document.activeElement === first) {
-        event.preventDefault();
-        last?.focus();
-      }
-      if (!event.shiftKey && document.activeElement === last) {
-        event.preventDefault();
-        first?.focus();
-      }
-    };
-    document.addEventListener("keydown", trap);
-    return () => {
-      document.body.style.overflow = previousOverflow;
-      document.removeEventListener("keydown", trap);
-      before?.focus();
-    };
-  }, []);
-  useEffect(() => {
-    const handler = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
-    };
-    window.addEventListener("keydown", handler);
-    return () => window.removeEventListener("keydown", handler);
-  }, [onClose]);
-  return (
-    <div
-      className={"overlay " + (drawer ? "drawer-overlay" : "")}
-      onMouseDown={(e) => {
-        if (e.target === e.currentTarget) onClose();
-      }}
-    >
-      <section
-        ref={dialog}
-        className={drawer ? "drawer" : "modal"}
-        role="dialog"
-        aria-modal="true"
-        aria-label={title}
+  const close = (open: boolean) => {
+    if (!open) onClose();
+  };
+  return drawer ? (
+    <Sheet open onOpenChange={close}>
+      <SheetContent
+        aria-describedby={undefined}
+        className="w-full sm:max-w-xl gap-0"
       >
-        <header className="modal-header">
-          <h2>{title}</h2>
-          <button className="icon-button" aria-label="Close" onClick={onClose}>
-            <X size={20} />
-          </button>
-        </header>
+        <SheetTitle className="p-5 border-b border-border">{title}</SheetTitle>
+        <ScrollArea className="min-h-0 flex-1">
+          <div className="p-5 flex min-w-0 flex-col gap-4">{children}</div>
+        </ScrollArea>
+      </SheetContent>
+    </Sheet>
+  ) : (
+    <Dialog open onOpenChange={close}>
+      <DialogContent
+        aria-describedby={undefined}
+        className="max-h-[90dvh] overflow-y-auto border-t-4 border-t-primary border-border"
+      >
+        <DialogTitle>{title}</DialogTitle>
         {children}
-      </section>
-    </div>
+      </DialogContent>
+    </Dialog>
   );
 }
-export function Empty({ text }: { text: string }) {
-  return (
-    <div className="empty">
-      <Inbox size={28} />
-      <p>{text}</p>
-    </div>
-  );
-}
-export function Toggle({
-  checked,
-  onChange,
-  label,
+export function Confirm({
+  children,
+  title,
+  action,
 }: {
-  checked: boolean;
-  onChange: () => void;
-  label: string;
+  children: ReactNode;
+  title: string;
+  action: () => void;
 }) {
   return (
-    <button
-      type="button"
-      className={"toggle " + (checked ? "on" : "")}
-      aria-pressed={checked}
-      onClick={onChange}
-    >
-      <span className="switch">
-        <span />
-      </span>
+    <AlertDialog>
+      <AlertDialogTrigger asChild>{children}</AlertDialogTrigger>
+      <AlertDialogContent>
+        <AlertDialogTitle>{title}</AlertDialogTitle>
+        <AlertDialogDescription>
+          This change cannot be undone.
+        </AlertDialogDescription>
+        <AlertDialogFooter>
+          <AlertDialogCancel>Cancel</AlertDialogCancel>
+          <AlertDialogAction onClick={action}>Confirm</AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
+  );
+}
+export function DateField({
+  label,
+  value,
+  change,
+}: {
+  label: string;
+  value: string;
+  change: (v: string) => void;
+}) {
+  const [open, set] = useState(false);
+  const date = new Date(value);
+  return (
+    <div className="flex min-w-0 flex-col items-stretch gap-2 font-medium">
       {label}
-    </button>
+      <div className="flex flex-wrap items-center gap-2.5">
+        <Popover open={open} onOpenChange={set}>
+          <PopoverTrigger asChild>
+            <Button type="button" variant="outline">
+              <CalendarDays />
+              {format(date, "dd MMM yyyy")}
+            </Button>
+          </PopoverTrigger>
+          <PopoverContent className="w-auto p-0">
+            <Calendar
+              mode="single"
+              selected={date}
+              defaultMonth={date}
+              onSelect={(d) => {
+                if (d) {
+                  change(format(d, "yyyy-MM-dd") + value.slice(10));
+                  set(false);
+                }
+              }}
+            />
+          </PopoverContent>
+        </Popover>
+        <Input
+          type="time"
+          aria-label={label + " time"}
+          className="w-auto"
+          value={value.slice(11, 16)}
+          onChange={(e) => {
+            if (e.target.value) change(value.slice(0, 11) + e.target.value);
+          }}
+        />
+      </div>
+    </div>
   );
 }
-export function Verification({ verified }: { verified: string }) {
+export function Tags({
+  values,
+  change,
+}: {
+  values: string[];
+  change: (list: string[]) => void;
+}) {
+  const [text, set] = useState("");
+  function add() {
+    change([
+      ...new Set([
+        ...values,
+        ...text
+          .split(",")
+          .map((x) => x.trim())
+          .filter(Boolean),
+      ]),
+    ]);
+    set("");
+  }
   return (
-    <span className="verified">
-      <CheckCircle2 size={14} /> Verified{" "}
-      {verified === "TnP" ? "by TnP" : "Club Lead"}
-    </span>
-  );
-}
-export function Avatar({ name }: { name: string }) {
-  return (
-    <span className="avatar">
-      {name
-        .split(" ")
-        .filter(Boolean)
-        .slice(0, 2)
-        .map((n) => n[0])
-        .join("")}
-    </span>
+    <div className="flex min-w-0 flex-col gap-4">
+      <div className="flex gap-2">
+        <Input
+          placeholder="Add skills or tags"
+          value={text}
+          onKeyDown={(e) => {
+            if (["Enter", ","].includes(e.key)) {
+              e.preventDefault();
+              add();
+            }
+          }}
+          onChange={(e) => set(e.target.value)}
+        />
+        <Button type="button" variant="outline" onClick={add}>
+          Add
+        </Button>
+      </div>
+      <div className="flex flex-wrap items-center gap-2.5">
+        {values.map((t) => (
+          <Button
+            type="button"
+            key={t}
+            size="sm"
+            variant="secondary"
+            onClick={() => change(values.filter((x) => x !== t))}
+          >
+            {t}
+            <X />
+          </Button>
+        ))}
+      </div>
+    </div>
   );
 }

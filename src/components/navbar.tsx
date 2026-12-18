@@ -1,368 +1,408 @@
 "use client";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
+import { ReactNode, useState, useEffect } from "react";
 import {
   Bell,
-  LayoutGrid,
-  UsersRound,
+  ChevronDown,
+  LogIn,
+  Menu,
+  Search,
+  RotateCcw,
+  MessageSquare,
+  School,
+  Users,
   LayoutDashboard,
   PenLine,
   ShieldCheck,
-  ChevronDown,
-  ArrowUpRight,
-  GitMerge,
-  MessageSquare,
-  RotateCcw,
-  LogIn,
-  Menu,
-  X,
+  Compass,
+  Check,
 } from "lucide-react";
-import { ReactNode, useState } from "react";
-import { alerts, useStore } from "@/lib/store";
-import { Avatar, Modal, Empty, Pill } from "./ui";
+import { useStore, alerts } from "@/lib/store";
+import {
+  Avatar,
+  Button,
+  Confirm,
+  Empty,
+  IconAction,
+  Input,
+  Modal,
+  Pill,
+  Sections,
+  Textarea,
+} from "./ui";
+import {
+  DropdownMenu,
+  DropdownMenuTrigger,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+} from "./ui/dropdown-menu";
+import {
+  CommandDialog,
+  CommandInput,
+  CommandList,
+  CommandGroup,
+  CommandItem,
+  CommandEmpty,
+} from "./ui/command";
+import { TooltipProvider } from "./ui/tooltip";
+import { Toaster } from "./ui/sonner";
 import { OpportunityDrawer } from "./opportunity-drawer";
-const nav = [
-  { href: "/", label: "Opportunity hub", icon: LayoutGrid },
-  { href: "/teams", label: "Team finder", icon: UsersRound },
-  { href: "/dashboard", label: "My dashboard", icon: LayoutDashboard },
-  { href: "/studio", label: "Publish studio", icon: PenLine },
-  { href: "/admin", label: "Moderation", icon: ShieldCheck },
-];
-const personas = [
-  ["aarav", "Student · Lalpur"],
-  ["priya", "Student · Mesra"],
-  ["rohan", "Club / CR Lead"],
-  ["faculty", "TnP / Faculty"],
-  ["admin", "Platform Admin"],
-];
+const links = [
+  ["/", "Hub", Compass],
+  ["/teams", "Teams", Users],
+  ["/dashboard", "Dashboard", LayoutDashboard],
+  ["/studio", "Studio", PenLine],
+  ["/admin", "Admin", ShieldCheck],
+] as const;
 export function Shell({ children }: { children: ReactNode }) {
-  const { state, user, update, now, toast, reset, openEvent, eventId } =
+  const { state, user, now, update, pref, toast, reset, openEvent, eventId } =
     useStore();
-  const path = usePathname();
-  const router = useRouter();
-  const [panel, setPanel] = useState("");
-  const [mobile, setMobile] = useState(false);
-  const [email, setEmail] = useState("");
-  const [error, setError] = useState("");
-  const [feedback, setFeedback] = useState("");
-  const notifications = alerts(state, user, now);
-  const read = state.read[user.id] || [];
-  const unread = notifications.filter((n) => !read.includes(n.id)).length;
+  const [panel, set] = useState(""),
+    [error, setError] = useState("");
+  const path = usePathname(),
+    router = useRouter();
+  useEffect(() => {
+    function key(e: KeyboardEvent) {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        set((p) => (p === "search" ? "" : "search"));
+      }
+    }
+    window.addEventListener("keydown", key);
+    return () => window.removeEventListener("keydown", key);
+  }, []);
+  const close = () => set("");
+  function go(href: string, team = "") {
+    close();
+    if (href === "/teams") pref("teamFocus", team);
+    router.push(href);
+  }
+  function switchTo(id: string) {
+    update((s) => ({ ...s, activeId: id }));
+    close();
+    toast("Demo persona switched");
+  }
+  const list = alerts(state, user, now),
+    read = state.read[user.id] || [],
+    unread = list.filter((n) => !read.includes(n.id));
+  function mark(ids: string[]) {
+    update((s) => ({
+      ...s,
+      read: { ...s.read, [user.id]: [...new Set([...read, ...ids])] },
+    }));
+  }
+  const nav = links.map(([href, title, Icon]) => (
+    <Button
+      key={href}
+      variant="ghost"
+      className={path === href ? "bg-secondary text-primary" : ""}
+      onClick={() => go(href)}
+    >
+      <Icon />
+      {title}
+    </Button>
+  ));
+  const events = state.opportunities.filter(
+    (e) => e.status === "published" && !e.archived,
+  );
   return (
-    <div className="app-shell">
-      {mobile && (
-        <button
-          className="mobile-scrim"
-          aria-label="Close menu"
-          onClick={() => setMobile(false)}
-        />
-      )}
-      <aside className={"sidebar " + (mobile ? "mobile-open" : "")}>
-        <Link className="brand" href="/" onClick={() => setMobile(false)}>
-          <span className="brand-mark">
-            <GitMerge size={23} />
-          </span>
-          <span>
-            BIT<span className="brand-accent">Bridge</span>
-            <small>Campus connect</small>
-          </span>
-        </Link>
-        <div className="nav-label">WORKSPACE</div>
-        <nav>
-          {nav.map(({ href, label, icon: Icon }) => (
-            <Link
-              key={href}
-              href={href}
-              onClick={() => setMobile(false)}
-              className={"nav-link " + (path === href ? "active" : "")}
-            >
-              <Icon size={19} />
-              {label}
-              {href === "/admin" &&
-                user.role !== "Student" &&
-                state.opportunities.some((o) => o.status === "pending") && (
-                  <span className="nav-dot" />
-                )}
-            </Link>
-          ))}
-        </nav>
-        <div className="sidebar-bottom">
-          <div className="campus-box">
-            <div className="campus-icon">
-              <GitMerge size={18} />
+    <TooltipProvider>
+      <Toaster richColors theme="light" />
+      <header className="sticky top-0 z-20 border-b bg-white bg-[image:radial-gradient(#dde5ee88_0.7px,transparent_0.9px)] bg-size-[12px_12px] before:pointer-events-none before:absolute before:inset-x-0 before:top-0 before:h-[3px] before:bg-(image:--stripe) before:content-[''] border-border">
+        <div className="w-full px-3 md:px-5 xl:px-6 flex h-[65px] items-center gap-1 md:h-[76px] md:gap-2.5">
+          <Button
+            className="lg:hidden"
+            variant="ghost"
+            size="icon"
+            aria-label="Menu"
+            onClick={() => set("menu")}
+          >
+            <Menu />
+          </Button>
+          <Link
+            className="flex items-center gap-2.5 text-lg leading-tight font-extrabold tracking-[-1px] md:mr-6 md:text-[22px] [&>svg]:hidden md:[&>svg]:block [&>svg]:h-[41px] [&>svg]:w-10 [&>svg]:rounded-[10px] [&>svg]:bg-(image:--crimson) [&>svg]:p-[7px] [&>svg]:text-white [&_span]:text-primary [&_small]:hidden md:[&_small]:block [&_small]:text-[11px] [&_small]:tracking-normal"
+            href="/"
+          >
+            <School />
+            <div>
+              BIT<span>Bridge</span>
+              <small>BIT Mesra • Lalpur Unit</small>
             </div>
-            <strong>One BIT. Many campuses.</strong>
-            <small>Mesra · Lalpur · Extensions</small>
-            <span className="connection">
-              <i /> All campuses connected
-            </span>
-          </div>
-          <button className="text-button" onClick={() => setPanel("feedback")}>
-            <MessageSquare size={15} /> Report Bug / Feedback
-          </button>
-          <button className="text-button" onClick={() => setPanel("reset")}>
-            <RotateCcw size={15} /> Reset Demo Data
-          </button>
-          <div className="sidebar-credit">HACKADEMIA · CSS BIT LALPUR</div>
-        </div>
-      </aside>
-      <div className="workspace">
-        <header className="topbar">
-          <div className="top-left">
-            <button
-              className="icon-button mobile-toggle"
-              aria-label="Menu"
-              onClick={() => setMobile(!mobile)}
+          </Link>
+          <nav className="hidden lg:flex">{nav}</nav>
+          <Button
+            variant="outline"
+            className="ml-auto"
+            aria-label="Quick search"
+            onClick={() => set("search")}
+          >
+            <Search />
+            <span className="hidden xl:block">Search</span>
+            <kbd className="hidden md:block">⌘ K</kbd>
+          </Button>
+          <Button
+            size="icon"
+            variant="ghost"
+            aria-label="Notifications"
+            className="relative"
+            onClick={() => set("alerts")}
+          >
+            <Bell />
+            {!!unread.length && (
+              <b className="absolute -top-0.5 right-0 rounded-xl bg-destructive px-[5px] text-[10px] text-white">
+                {unread.length}
+              </b>
+            )}
+          </Button>
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button variant="ghost" className="px-1" aria-label="Demo role">
+                <Avatar name={user.name} />
+                <div className="hidden xl:block text-left">
+                  {user.name}
+                  <small>
+                    {user.role} · {user.campus.replace("BIT ", "")}
+                  </small>
+                </div>
+                <ChevronDown />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent
+              align="end"
+              className="max-h-[80dvh] overflow-auto"
             >
-              {mobile ? <X /> : <Menu />}
-            </button>
-            <Link className="mobile-brand" href="/">
-              BIT<span className="brand-accent">Bridge</span>
-            </Link>
-            <span className="breadcrumb">
-              Workspace <span>/</span>{" "}
-              <strong>
-                {nav.find((n) => n.href === path)?.label || "BITBridge"}
-              </strong>
-            </span>
-          </div>
-          <div className="top-actions">
-            <span className="demo-indicator">
-              <i /> Demo mode
-            </span>
-            <button
-              className="icon-button bell"
-              aria-label="Notifications"
-              onClick={() => setPanel("notifications")}
-            >
-              <Bell size={21} />
-              {unread > 0 && <b>{unread}</b>}
-            </button>
-            <div className="role-picker">
-              <Avatar name={user.name} />
-              <div className="role-text">
-                <strong>{user.name}</strong>
-                <select
-                  aria-label="Demo role"
-                  value={user.id}
-                  onChange={(e) => {
-                    update((s) => ({ ...s, activeId: e.target.value }));
-                    toast("Switched demo persona");
-                  }}
-                >
-                  {personas.map(([id, label]) => (
-                    <option value={id} key={id}>
-                      {label}
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <ChevronDown size={14} />
-            </div>
-            <button
-              className="icon-button"
-              title="Sign in"
-              aria-label="Sign in"
-              onClick={() => setPanel("auth")}
-            >
-              <LogIn size={19} />
-            </button>
-          </div>
-        </header>
-        <main className="main-content">{children}</main>
-        <footer className="footer">
-          <span>© BITBridge · A Hackademia initiative by CSS BIT Lalpur</span>
-          <button onClick={() => setPanel("feedback")}>
-            Feedback <ArrowUpRight size={13} />
-          </button>
-        </footer>
-      </div>
-      {eventId && <OpportunityDrawer id={eventId} />}
-      {panel === "notifications" && (
-        <Modal title="Notifications" drawer onClose={() => setPanel("")}>
-          <div className="modal-body">
-            <div className="row between">
-              <p className="muted">{unread} unread alerts</p>
-              <button
-                className="button secondary small"
-                onClick={() =>
-                  update((s) => ({
-                    ...s,
-                    read: {
-                      ...s.read,
-                      [user.id]: notifications.map((n) => n.id),
-                    },
-                  }))
-                }
+              <DropdownMenuLabel>Switch demo persona</DropdownMenuLabel>
+              {state.users
+                .filter(
+                  (u, i) => i < 5 || u.role !== "Student" || u.id === user.id,
+                )
+                .map((u) => (
+                  <DropdownMenuItem key={u.id} onSelect={() => switchTo(u.id)}>
+                    <Avatar name={u.name} />
+                    <div>
+                      {u.name}
+                      <small>{u.campus}</small>
+                    </div>
+                    <Pill tone="blue">
+                      {u.role === "Admin" ? "Platform Admin" : u.role}
+                    </Pill>
+                    {u.id === user.id && <Check />}
+                  </DropdownMenuItem>
+                ))}
+              <DropdownMenuItem
+                onSelect={() => {
+                  setError("");
+                  set("auth");
+                }}
               >
-                Mark all as read
-              </button>
-            </div>
-            {notifications.length ? (
-              notifications.map((n) => (
-                <button
-                  className={
-                    "notification " + (!read.includes(n.id) ? "unread" : "")
-                  }
-                  key={n.id}
-                  onClick={() => {
+                <LogIn />
+                Sign in with BIT
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </div>
+      </header>
+      <main
+        className="min-h-[80vh] w-full px-3 py-5 md:px-5 md:pt-[30px] md:pb-12 xl:px-6"
+        key={user.id}
+      >
+        {children}
+      </main>
+      <footer className="flex w-full flex-wrap items-center gap-2.5 border-t px-3 py-5 text-xs text-muted-foreground md:px-5 xl:px-6 border-border">
+        <span className="mr-auto">
+          Built for Hackademia ’26 • CSS BIT Lalpur • Team X-Force
+        </span>
+        <Button variant="ghost" size="sm" onClick={() => set("feedback")}>
+          <MessageSquare />
+          Report Feedback
+        </Button>
+        <Confirm title="Reset demo data?" action={reset}>
+          <Button variant="ghost" size="sm">
+            <RotateCcw />
+            Reset Demo Data
+          </Button>
+        </Confirm>
+      </footer>
+      {eventId && <OpportunityDrawer key={eventId} id={eventId} />}
+      {panel === "menu" && (
+        <Modal drawer title="BITBridge" onClose={close}>
+          {nav}
+        </Modal>
+      )}
+      <CommandDialog
+        open={panel === "search"}
+        onOpenChange={(v) => {
+          if (!v) close();
+        }}
+      >
+        <CommandInput placeholder="Search events, clubs, skills, teams…" />
+        <CommandList>
+          <CommandEmpty>No results</CommandEmpty>
+          <CommandGroup heading="Navigate">
+            {links.map(([href, title, Icon]) => (
+              <CommandItem key={href} onSelect={() => go(href)}>
+                <Icon />
+                {title}
+              </CommandItem>
+            ))}
+          </CommandGroup>
+          <CommandGroup heading="Opportunities & clubs">
+            {events.map((e) => (
+              <CommandItem
+                key={e.id}
+                value={[e.title, e.club, ...e.tags, e.id].join(" ")}
+                onSelect={() => {
+                  close();
+                  openEvent(e.id);
+                }}
+              >
+                {e.title} · {e.club}
+              </CommandItem>
+            ))}
+          </CommandGroup>
+          <CommandGroup heading="Teams">
+            {state.teams.map((t) => (
+              <CommandItem
+                key={t.id}
+                value={[t.name, ...t.skills, t.id].join(" ")}
+                onSelect={() => go("/teams", t.id)}
+              >
+                {t.name} · {t.skills.join(", ")}
+              </CommandItem>
+            ))}
+          </CommandGroup>
+        </CommandList>
+      </CommandDialog>
+      {panel === "alerts" && (
+        <Modal drawer title="Notifications" onClose={close}>
+          <div className="flex flex-wrap items-center gap-2.5 justify-between">
+            <Sections
+              items={["All", "Unread"]}
+              value={String(state.preferences.inbox || "All")}
+              change={(v) => pref("inbox", v)}
+            />
+            <Button
+              variant="outline"
+              onClick={() => mark(list.map((n) => n.id))}
+            >
+              Mark all as read
+            </Button>
+          </div>
+          {(state.preferences.inbox === "Unread" ? unread : list).map((n) => (
+            <div key={n.id} className="flex border-b pb-3 gap-2 border-border">
+              <Button
+                variant="ghost"
+                className="flex-1 h-auto whitespace-normal justify-start text-left"
+                onClick={() => {
+                  mark([n.id]);
+                  close();
+                  if (n.teamId) go("/teams", n.teamId);
+                  else if (n.eventId) openEvent(n.eventId);
+                  else if (n.id.startsWith("digest-")) {
                     update((s) => ({
                       ...s,
-                      read: {
-                        ...s.read,
-                        [user.id]: [
-                          ...new Set([...(s.read[user.id] || []), n.id]),
-                        ],
+                      preferences: {
+                        ...s.preferences,
+                        view: "feed",
+                        category: "All",
+                        mode: "All",
+                        branch: "All Branches",
+                        lalpur: false,
+                        urgent: false,
+                        search: "",
+                        recommended: true,
+                        hideExpired: true,
                       },
                     }));
-                    if (n.href) {
-                      setPanel("");
-                      if (n.href === "/dashboard")
-                        update((s) => ({
-                          ...s,
-                          preferences: {
-                            ...s.preferences,
-                            dashboardTab: n.id.startsWith("digest-")
-                              ? "Upcoming Deadlines"
-                              : "My Teams & Requests",
-                          },
-                        }));
-                      router.push(n.href);
-                    } else if (n.eventId) {
-                      setPanel("");
-                      openEvent(n.eventId);
-                    }
-                  }}
-                >
-                  <Bell size={17} />
-                  <span>{n.text}</span>
-                  {!read.includes(n.id) && <i />}
-                </button>
-              ))
-            ) : (
-              <Empty text="You're all caught up." />
-            )}
-          </div>
+                    go("/");
+                  } else if (n.href) {
+                    pref("dashboardTab", "My Teams & Requests");
+                    go(n.href);
+                  } else go("/studio");
+                }}
+              >
+                {!read.includes(n.id) && (
+                  <i className="size-2 shrink-0 rounded-full bg-primary" />
+                )}
+                {n.text}
+              </Button>
+              {!read.includes(n.id) && (
+                <IconAction title="Mark as read" onClick={() => mark([n.id])}>
+                  <Check />
+                </IconAction>
+              )}
+            </div>
+          ))}
+          {!(state.preferences.inbox === "Unread" ? unread : list).length && (
+            <Empty text="You're all caught up." />
+          )}
         </Modal>
       )}
       {panel === "auth" && (
-        <Modal title="Sign in to BITBridge" onClose={() => setPanel("")}>
+        <Modal title="BIT Google Account · Demo" onClose={close}>
           <form
-            className="modal-body stack"
+            className="flex min-w-0 flex-col gap-4"
             onSubmit={(e) => {
               e.preventDefault();
-              if (!/^[^\s@]+@(bitmesra|bitlalpur)\.ac\.in$/i.test(email)) {
-                setError(
-                  "Use a valid @bitmesra.ac.in or @bitlalpur.ac.in email.",
-                );
-                return;
-              }
+              const email = String(
+                new FormData(e.currentTarget).get("email"),
+              ).toLowerCase();
+              if (!/^[^@\s]+@(bitmesra|bitlalpur)\.ac\.in$/.test(email))
+                return setError("Use @bitmesra.ac.in or @bitlalpur.ac.in");
+              const id = email.includes("@bitlalpur") ? "aarav" : "priya";
               update((s) => ({
                 ...s,
-                activeId: email.toLowerCase().endsWith("@bitlalpur.ac.in")
-                  ? "aarav"
-                  : "priya",
-                users: s.users.map((u) =>
-                  u.id ===
-                  (email.toLowerCase().endsWith("@bitlalpur.ac.in")
-                    ? "aarav"
-                    : "priya")
-                    ? { ...u, email }
-                    : u,
-                ),
+                users: s.users.map((u) => (u.id === id ? { ...u, email } : u)),
               }));
-              setPanel("");
-              toast("BIT account verified for demo sign-in");
+              switchTo(id);
             }}
           >
-            <Pill tone="teal">BIT Google OAuth · Demo</Pill>
-            <p className="muted">
-              Continue with BIT Google Account (@bitmesra.ac.in)
-            </p>
-            <label>
-              BIT email
-              <input
-                required
-                type="email"
-                value={email}
-                onChange={(e) => {
-                  setEmail(e.target.value);
-                  setError("");
-                }}
-                placeholder="student@bitmesra.ac.in"
-              />
-            </label>
-            {error && <p className="error">{error}</p>}
-            <button className="button primary">
-              Continue with BIT Google Account
-            </button>
-            <button
+            <Input
+              type="email"
+              name="email"
+              required
+              placeholder="student@bitmesra.ac.in"
+            />
+            {error}
+            <Button>Continue with BIT Google Account</Button>
+            <Button
               type="button"
-              className="button secondary"
-              onClick={() => {
-                update((s) => ({ ...s, activeId: "aarav" }));
-                setPanel("");
-                toast("Instant demo ready");
-              }}
+              variant="outline"
+              onClick={() => switchTo("aarav")}
             >
               Enter Instant Demo
-            </button>
+            </Button>
           </form>
         </Modal>
       )}
       {panel === "feedback" && (
-        <Modal title="Report Bug / Feedback" onClose={() => setPanel("")}>
+        <Modal title="Report Bug / Feedback" onClose={close}>
           <form
-            className="modal-body stack"
+            className="flex min-w-0 flex-col gap-4"
             onSubmit={(e) => {
               e.preventDefault();
+              const text = String(
+                new FormData(e.currentTarget).get("feedback"),
+              );
               update((s) => ({
                 ...s,
-                feedback: [...s.feedback, { userId: user.id, text: feedback }],
+                feedback: [...s.feedback, { userId: user.id, text }],
               }));
-              setFeedback("");
-              setPanel("");
-              toast("Feedback submitted. Thank you!");
+              close();
+              toast("Feedback recorded");
             }}
           >
-            <label>
-              Your feedback
-              <textarea
-                required
-                value={feedback}
-                onChange={(e) => setFeedback(e.target.value)}
-                placeholder="Tell us what happened or what we can improve."
-                rows={5}
-              />
-            </label>
-            <button className="button primary">Submit feedback</button>
+            <Textarea
+              required
+              name="feedback"
+              placeholder="What could we improve?"
+            />
+            <Button>Submit feedback</Button>
           </form>
         </Modal>
       )}
-      {panel === "reset" && (
-        <Modal title="Reset demo data?" onClose={() => setPanel("")}>
-          <div className="modal-body stack">
-            <p>
-              This restores the original opportunities, teams, personas and
-              preferences.
-            </p>
-            <div className="row">
-              <button className="button secondary" onClick={() => setPanel("")}>
-                Cancel
-              </button>
-              <button
-                className="button primary"
-                onClick={() => {
-                  reset();
-                  setPanel("");
-                }}
-              >
-                Reset Demo Data
-              </button>
-            </div>
-          </div>
-        </Modal>
-      )}
-    </div>
+    </TooltipProvider>
   );
 }
