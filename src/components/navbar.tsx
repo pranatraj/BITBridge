@@ -17,6 +17,7 @@ import {
   ShieldCheck,
   Compass,
   Check,
+  HelpCircle,
 } from "lucide-react";
 import { useStore, alerts } from "@/lib/store";
 import {
@@ -46,9 +47,10 @@ import {
   CommandItem,
   CommandEmpty,
 } from "./ui/command";
-import { TooltipProvider } from "./ui/tooltip";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "./ui/tooltip";
 import { Toaster } from "./ui/sonner";
 import { OpportunityDrawer } from "./opportunity-drawer";
+import { PageWalkthrough } from "./page-walkthrough";
 const links = [
   ["/", "Hub", Compass],
   ["/teams", "Teams", Users],
@@ -60,7 +62,8 @@ export function Shell({ children }: { children: ReactNode }) {
   const { state, user, now, update, pref, toast, reset, openEvent, eventId } =
     useStore();
   const [panel, set] = useState(""),
-    [error, setError] = useState("");
+    [error, setError] = useState(""),
+    [tourSignal, setTourSignal] = useState(0);
   const path = usePathname(),
     router = useRouter();
   useEffect(() => {
@@ -142,6 +145,20 @@ export function Shell({ children }: { children: ReactNode }) {
             <span className="hidden xl:block">Search</span>
             <kbd className="hidden md:block">⌘ K</kbd>
           </Button>
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Button
+                variant="outline"
+                size="sm"
+                aria-label="Page Tour"
+                onClick={() => setTourSignal((n) => n + 1)}
+              >
+                <HelpCircle />
+                <span className="hidden md:inline">Page Tour</span>
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent>Replay walkthrough for this page</TooltipContent>
+          </Tooltip>
           <Button
             size="icon"
             variant="ghost"
@@ -226,6 +243,10 @@ export function Shell({ children }: { children: ReactNode }) {
         </Confirm>
       </footer>
       {eventId && <OpportunityDrawer key={eventId} id={eventId} />}
+      <PageWalkthrough
+        replaySignal={tourSignal}
+        blocked={Boolean(panel || eventId)}
+      />
       {panel === "menu" && (
         <Modal drawer title="BITBridge" onClose={close}>
           {nav}

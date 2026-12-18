@@ -62,7 +62,7 @@ export default function Admin() {
   const admin = user.role === "Admin";
   if (!admin && user.role !== "TnP Moderator")
     return (
-      <Card>
+      <Card data-tour="admin-table">
         <h1>Moderation</h1>Access requires a faculty moderator or administrator.
         <Button
           onClick={() =>
@@ -111,7 +111,9 @@ export default function Admin() {
       ...s,
       opportunities: s.opportunities.map((o) => (o.id === e.id ? next : o)),
       notices: [
-        ...(patch.status === "published" ? publishAlerts(s, next) : []),
+        ...(patch.status === "published" && e.status !== "published"
+          ? publishAlerts(s, next)
+          : []),
         ...(patch.status && e.status === "pending"
           ? [
               {
@@ -184,7 +186,7 @@ export default function Admin() {
   return (
     <div className="flex min-w-0 flex-col gap-5 md:gap-6">
       <h1>Moderation</h1>
-      <div className="grid grid-cols-2 gap-4 lg:grid-cols-5">
+      <div data-tour="admin-kpis" className="grid grid-cols-2 gap-4 lg:grid-cols-5">
         {[
           live.length,
           live.filter((e) => e.eligibility !== "Mesra Only").length,
@@ -217,11 +219,13 @@ export default function Admin() {
           </Card>
         ))}
       </div>
-      <Sections
-        items={tabs}
-        value={tabs[index]}
-        change={(v) => pref("adminTab", v)}
-      />
+      <div data-tour="admin-tabs">
+        <Sections
+          items={tabs}
+          value={tabs[index]}
+          change={(v) => pref("adminTab", v)}
+        />
+      </div>
       {index !== 0 && (
         <Input
           type="search"
@@ -230,7 +234,7 @@ export default function Admin() {
           onChange={(e) => pref(searchKey, e.target.value)}
         />
       )}
-      <Card>
+      <Card data-tour="admin-table">
         <Table>
           <TableHeader>
             <TableRow>
@@ -306,8 +310,8 @@ export default function Admin() {
                       {e.title}
                       <small>{e.club}</small>
                     </TableCell>
-                    <TableCell>
-                      <Pill>
+                    <TableCell className="whitespace-nowrap">
+                      <Pill className="whitespace-nowrap">
                         {!index
                           ? "Pending"
                           : e.archived

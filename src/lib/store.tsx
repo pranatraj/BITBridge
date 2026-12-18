@@ -12,6 +12,7 @@ import { seedData } from "./seed-data";
 import { State, User, Opportunity, Notice } from "./types";
 import { toast as notify } from "sonner";
 import { Skeleton } from "@/components/ui/skeleton";
+import { WALKTHROUGH_STORAGE_KEY } from "./walkthrough-steps";
 const key = "bitbridge-demo-v1";
 type Store = {
   state: State;
@@ -193,6 +194,11 @@ export function Provider({ children }: { children: ReactNode }) {
         history.replaceState(null, "", location.pathname);
     },
     reset: () => {
+      try {
+        localStorage.removeItem(WALKTHROUGH_STORAGE_KEY);
+      } catch {
+        // Ignore storage errors
+      }
       resetView((x) => x + 1);
       update(seedData());
       setEventId(null);

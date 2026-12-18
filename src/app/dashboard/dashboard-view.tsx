@@ -125,81 +125,86 @@ export default function Dashboard() {
   return (
     <div className="flex min-w-0 flex-col gap-5 md:gap-6">
       <h1>My Dashboard</h1>
-      <Sections
-        items={tabs}
-        value={tabs[index]}
-        change={(v) => pref("dashboardTab", v)}
-      />
-      {index === 3 ? (
-        <Profile />
-      ) : index === 2 ? (
-        teams.length ? (
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
-            {teams.map((t) => (
-              <TeamCard team={t} key={t.id} />
-            ))}
-          </div>
-        ) : (
-          <Empty text="No teams or requests yet" />
-        )
-      ) : events.length ? (
-        events.map((e) => (
-          <Card key={e.id}>
-            <div className="flex flex-wrap items-center gap-2.5 justify-between">
-              <Button
-                variant="link"
-                className="h-auto min-w-0 max-w-full whitespace-normal text-left p-0"
-                onClick={() => openEvent(e.id)}
-              >
-                {e.title}
-              </Button>
-              <strong>
-                {e.archived ? "Archived" : countdown(e.deadline, now)} ·{" "}
-                {formatDate(e.deadline)}
-              </strong>
+      <div data-tour="dashboard-tabs">
+        <Sections
+          items={tabs}
+          value={tabs[index]}
+          change={(v) => pref("dashboardTab", v)}
+          tourTargets={{ "Profile & Smart Alerts": "dashboard-alerts" }}
+        />
+      </div>
+      <div data-tour="dashboard-content" className="flex min-w-0 flex-col gap-5">
+        {index === 3 ? (
+          <Profile />
+        ) : index === 2 ? (
+          teams.length ? (
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
+              {teams.map((t) => (
+                <TeamCard team={t} key={t.id} />
+              ))}
             </div>
-            {index === 0 ? (
-              <>
-                <Progress
-                  aria-label="Deadline urgency"
-                  value={Math.max(
-                    5,
-                    100 - (Date.parse(e.deadline) - now) / 6048000,
-                  )}
-                />
+          ) : (
+            <Empty text="No teams or requests yet" />
+          )
+        ) : events.length ? (
+          events.map((e) => (
+            <Card key={e.id}>
+              <div className="flex flex-wrap items-center gap-2.5 justify-between">
                 <Button
-                  className="self-start"
-                  variant="outline"
-                  onClick={() => downloadCalendar(e)}
+                  variant="link"
+                  className="h-auto min-w-0 max-w-full whitespace-normal text-left p-0"
+                  onClick={() => openEvent(e.id)}
                 >
-                  Export .ics
+                  {e.title}
                 </Button>
-              </>
-            ) : (
-              <div className="flex flex-wrap items-center gap-2.5">
-                {saved.includes(e.id) && (
-                  <Button
-                    variant="outline"
-                    onClick={() => toggle("saved", e.id)}
-                  >
-                    Remove bookmark
-                  </Button>
-                )}
-                {registered.includes(e.id) && (
-                  <Button
-                    variant="outline"
-                    onClick={() => toggle("rsvps", e.id)}
-                  >
-                    Remove RSVP / application
-                  </Button>
-                )}
+                <strong>
+                  {e.archived ? "Archived" : countdown(e.deadline, now)} ·{" "}
+                  {formatDate(e.deadline)}
+                </strong>
               </div>
-            )}
-          </Card>
-        ))
-      ) : (
-        <Empty text="Save or register for opportunities to track them here." />
-      )}
+              {index === 0 ? (
+                <>
+                  <Progress
+                    aria-label="Deadline urgency"
+                    value={Math.max(
+                      5,
+                      100 - (Date.parse(e.deadline) - now) / 6048000,
+                    )}
+                  />
+                  <Button
+                    className="self-start"
+                    variant="outline"
+                    onClick={() => downloadCalendar(e)}
+                  >
+                    Export .ics
+                  </Button>
+                </>
+              ) : (
+                <div className="flex flex-wrap items-center gap-2.5">
+                  {saved.includes(e.id) && (
+                    <Button
+                      variant="outline"
+                      onClick={() => toggle("saved", e.id)}
+                    >
+                      Remove bookmark
+                    </Button>
+                  )}
+                  {registered.includes(e.id) && (
+                    <Button
+                      variant="outline"
+                      onClick={() => toggle("rsvps", e.id)}
+                    >
+                      Remove RSVP / application
+                    </Button>
+                  )}
+                </div>
+              )}
+            </Card>
+          ))
+        ) : (
+          <Empty text="Save or register for opportunities to track them here." />
+        )}
+      </div>
     </div>
   );
 }

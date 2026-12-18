@@ -66,7 +66,7 @@ export default function Studio() {
       <h1>Publish Studio</h1>
       <div className="grid lg:grid-cols-2 gap-5 items-start">
         <div className="flex min-w-0 flex-col gap-4">
-          <Card className="border-t-[3px] border-t-teal-600">
+          <Card data-tour="studio-parser" className="border-t-[3px] border-t-teal-600">
             <h2 className="flex flex-wrap items-center gap-2.5">
               <Sparkles />
               WhatsApp & poster parser
@@ -144,8 +144,10 @@ export default function Studio() {
               </div>
             )}
           </Card>
-          <h2>Live card preview</h2>
-          <OpportunityCard preview event={post(draft, "preview")} />
+          <div data-tour="studio-preview" className="flex min-w-0 flex-col gap-4">
+            <h2>Live card preview</h2>
+            <OpportunityCard preview event={post(draft, "preview")} />
+          </div>
           <h2>My submissions</h2>
           {state.opportunities
             .filter((o) => o.authorId === user.id)
@@ -156,7 +158,7 @@ export default function Studio() {
               </div>
             ))}
         </div>
-        <Card>
+        <Card data-tour="studio-editor">
           <h2>Structured notice</h2>
           <Editor
             draft={draft}

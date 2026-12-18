@@ -56,6 +56,7 @@ export default function Teams() {
       <div className="flex flex-wrap items-center gap-2.5 justify-between">
         <h1>Team Finder</h1>
         <Button
+          data-tour="teams-create"
           disabled={!events.length}
           onClick={() => {
             select(events[0].id);
@@ -86,7 +87,10 @@ export default function Teams() {
           Show all teams
         </Button>
       ) : (
-        <div className="flex flex-wrap items-center gap-2.5 [&_[data-slot=select-trigger]]:min-w-[120px] [&_[data-slot=select-trigger]]:flex-1 md:[&_[data-slot=select-trigger]]:flex-none">
+        <div
+          data-tour="teams-filters"
+          className="flex flex-wrap items-center gap-2.5 [&_[data-slot=select-trigger]]:min-w-[120px] [&_[data-slot=select-trigger]]:flex-1 md:[&_[data-slot=select-trigger]]:flex-none"
+        >
           <Input
             className="flex-1 min-w-44"
             placeholder="Search team or skill"
@@ -114,7 +118,10 @@ export default function Teams() {
           />
         </div>
       )}
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
+      <div
+        data-tour="teams-grid"
+        className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4"
+      >
         {filtered.map((t) => (
           <TeamCard key={t.id} team={t} />
         ))}

@@ -127,7 +127,10 @@ export default function Home() {
           ))}
         </div>
       </div>
-      <div className="grid grid-cols-2 overflow-hidden rounded-xl bg-[image:radial-gradient(#ffffff18_1px,transparent_1px),var(--slate)] bg-[size:13px_13px,100%_100%] lg:grid-cols-4">
+      <div
+        data-tour="hub-stats"
+        className="grid grid-cols-2 overflow-hidden rounded-xl bg-[image:radial-gradient(#ffffff18_1px,transparent_1px),var(--slate)] bg-[size:13px_13px,100%_100%] lg:grid-cols-4"
+      >
         {stats.map(({ title, icon: Icon, count, click }, index) => (
           <Button
             key={title}
@@ -157,7 +160,7 @@ export default function Home() {
         ))}
       </div>
       {!calendar && !!pins.length && (
-        <section>
+        <section data-tour="hub-priority">
           <h2 className="mb-4 flex flex-wrap items-center gap-2.5">
             <Pin className="text-destructive" size={19} />
             Priority opportunities
@@ -170,72 +173,76 @@ export default function Home() {
         </section>
       )}
       <section className="flex min-w-0 flex-col gap-4">
-        <Sections
-          items={["All", ...categories]}
-          value={p.category}
-          change={(v) => pref("category", v)}
-        />
-        <div className="flex flex-wrap items-center gap-2.5 [&_[data-slot=select-trigger]]:min-w-[120px] [&_[data-slot=select-trigger]]:flex-1 md:[&_[data-slot=select-trigger]]:flex-none">
-          <div className="relative min-w-0 basis-full md:flex-1">
-            <Search
-              className="absolute top-2.5 left-3 text-muted-foreground"
-              size={16}
+        <div data-tour="hub-filters" className="flex min-w-0 flex-col gap-4">
+          <Sections
+            items={["All", ...categories]}
+            value={p.category}
+            change={(v) => pref("category", v)}
+          />
+          <div className="flex flex-wrap items-center gap-2.5 [&_[data-slot=select-trigger]]:min-w-[120px] [&_[data-slot=select-trigger]]:flex-1 md:[&_[data-slot=select-trigger]]:flex-none">
+            <div className="relative min-w-0 basis-full md:flex-1">
+              <Search
+                className="absolute top-2.5 left-3 text-muted-foreground"
+                size={16}
+              />
+              <Input
+                type="search"
+                className="pl-9"
+                placeholder="Search opportunities, clubs, skills…"
+                value={p.search}
+                onChange={(e) => pref("search", e.target.value)}
+              />
+            </div>
+            <Pick
+              label="Campus"
+              value={p.mode}
+              options={["All", ...modes]}
+              labels={{ All: "All campuses" }}
+              onChange={(v) => pref("mode", v)}
             />
-            <Input
-              type="search"
-              className="pl-9"
-              placeholder="Search opportunities, clubs, skills…"
-              value={p.search}
-              onChange={(e) => pref("search", e.target.value)}
+            <Pick
+              label="Branch"
+              value={p.branch}
+              options={[defaults.branch, ...branches]}
+              onChange={(v) => pref("branch", v)}
             />
           </div>
-          <Pick
-            label="Campus"
-            value={p.mode}
-            options={["All", ...modes]}
-            labels={{ All: "All campuses" }}
-            onChange={(v) => pref("mode", v)}
-          />
-          <Pick
-            label="Branch"
-            value={p.branch}
-            options={[defaults.branch, ...branches]}
-            onChange={(v) => pref("branch", v)}
-          />
-        </div>
-        <div className="flex flex-wrap items-center gap-2.5 gap-5">
-          {(["lalpur", "recommended", "hideExpired"] as const).map((k, i) => (
-            <Toggle
-              key={k}
-              label={
-                ["Open to Lalpur Only", "Recommended for Me", "Hide Expired"][i]
-              }
-              checked={p[k]}
-              onChange={() => pref(k, !p[k])}
-            />
-          ))}
-          {p.urgent && (
-            <Button variant="outline" onClick={() => pref("urgent", false)}>
-              Urgent ×
-            </Button>
-          )}
-          {Object.keys(defaults).some(
-            (k) => p[k as keyof typeof p] !== defaults[k as keyof typeof p],
-          ) && (
-            <Button variant="link" onClick={() => reset()}>
-              Clear Filters
-            </Button>
-          )}
-        </div>
-        {calendar ? (
-          <CalendarView events={results} />
-        ) : (
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
-            {rest.map((e) => (
-              <OpportunityCard key={e.id} event={e} />
+          <div className="flex flex-wrap items-center gap-2.5 gap-5">
+            {(["lalpur", "recommended", "hideExpired"] as const).map((k, i) => (
+              <Toggle
+                key={k}
+                label={
+                  ["Open to Lalpur Only", "Recommended for Me", "Hide Expired"][i]
+                }
+                checked={p[k]}
+                onChange={() => pref(k, !p[k])}
+              />
             ))}
+            {p.urgent && (
+              <Button variant="outline" onClick={() => pref("urgent", false)}>
+                Urgent ×
+              </Button>
+            )}
+            {Object.keys(defaults).some(
+              (k) => p[k as keyof typeof p] !== defaults[k as keyof typeof p],
+            ) && (
+              <Button variant="link" onClick={() => reset()}>
+                Clear Filters
+              </Button>
+            )}
           </div>
-        )}
+        </div>
+        <div data-tour="hub-feed" className="min-w-0">
+          {calendar ? (
+            <CalendarView events={results} />
+          ) : (
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
+              {rest.map((e) => (
+                <OpportunityCard key={e.id} event={e} />
+              ))}
+            </div>
+          )}
+        </div>
         {!results.length && <Empty text="No matching opportunities" />}
       </section>
     </div>

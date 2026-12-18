@@ -39,9 +39,11 @@ export { Textarea } from "./ui/textarea";
 export function Pill({
   children,
   tone = "",
+  className,
 }: {
   children: ReactNode;
   tone?: string;
+  className?: string;
 }) {
   return (
     <Badge
@@ -54,6 +56,7 @@ export function Pill({
           blue: "border-blue-200 bg-blue-50 text-blue-800",
           indigo: "border-blue-200 bg-blue-50 text-blue-800",
         }[tone] || "bg-(image:--slate) text-white",
+        className,
       )}
     >
       {children}
@@ -153,10 +156,12 @@ export function Sections({
   items,
   value,
   change,
+  tourTargets,
 }: {
   items: readonly string[];
   value: string;
   change: (v: string) => void;
+  tourTargets?: Record<string, string>;
 }) {
   return (
     <Tabs value={value} onValueChange={change} className="min-w-0 max-w-full">
@@ -165,6 +170,7 @@ export function Sections({
           <TabsTrigger
             key={i}
             value={i}
+            data-tour={tourTargets?.[i]}
             className="h-11 flex-none rounded-none border-0 border-b-[3px] border-transparent bg-transparent px-2.5 text-[13px] font-semibold text-muted-foreground data-[state=active]:border-b-blue-600 data-[state=active]:bg-transparent data-[state=active]:text-primary data-[state=active]:shadow-none after:hidden md:px-4 md:text-sm"
           >
             {i}
